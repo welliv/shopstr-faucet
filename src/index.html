@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NWC Faucet</title>
+    <title>NWC Faucet — Test Identity + Wallet</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -12,24 +12,28 @@
     />
     <style>
       :root {
-        --primary-color: #f8c455;
-        --secondary-color: #2d3748;
-        --bg-color: #f7fafc;
-        --card-bg: #ffffff;
-        --text-color: #1a202c;
-        --text-muted: #718096;
-        --border-color: #e2e8f0;
+        --primary: #f8c455;
+        --primary-dark: #e6a830;
+        --secondary: #2d3748;
+        --bg: #f7fafc;
+        --card: #ffffff;
+        --text: #1a202c;
+        --muted: #718096;
+        --border: #e2e8f0;
         --radius: 12px;
+        --success: #276749;
+        --error: #c53030;
+        --warning: #b7791f;
+        --green-bg: #f0fff4;
+        --red-bg: #fff5f5;
+        --yellow-bg: #fffff0;
+        --blue-bg: #ebf8ff;
       }
-
-      * {
-        box-sizing: border-box;
-      }
-
+      * { box-sizing: border-box; }
       body {
         font-family: "Inter", sans-serif;
-        background-color: var(--bg-color);
-        color: var(--text-color);
+        background: var(--bg);
+        color: var(--text);
         margin: 0;
         min-height: 100vh;
         display: flex;
@@ -37,704 +41,557 @@
         align-items: center;
         padding: 40px 20px;
       }
-
       .container {
-        max-width: 650px;
+        max-width: 680px;
         width: 100%;
       }
-
-      .logo-container {
-        text-align: center;
-        margin-bottom: 30px;
-      }
-
-      .logo-container img {
-        height: 48px;
-        width: auto;
-      }
+      .logo { text-align: center; margin-bottom: 30px; }
+      .logo svg { height: 40px; }
 
       .card {
-        background: var(--card-bg);
+        background: var(--card);
         border-radius: var(--radius);
-        box-shadow:
-          0 4px 6px -1px rgba(0, 0, 0, 0.1),
-          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06);
         padding: 40px;
         margin-bottom: 24px;
-        border: 1px solid var(--border-color);
+        border: 1px solid var(--border);
       }
 
-      .link {
-        color: var(--primary-color);
-        font-weight: 500;
-        text-decoration: none;
-      }
-
-      h1 {
-        font-size: 24px;
-        font-weight: 700;
-        margin: 0 0 8px 0;
-        text-align: center;
-      }
-
-      .subtitle {
-        color: var(--text-muted);
-        text-align: center;
-        margin-bottom: 0px;
-        font-size: 16px;
-        line-height: 1.5;
-      }
-      .subtitle-2 {
-        color: var(--text-muted);
-        text-align: center;
-        margin-bottom: 32px;
-        font-size: 12px;
-        line-height: 1.5;
-      }
+      h1 { font-size: 26px; font-weight: 700; margin: 0 0 4px; text-align: center; color: var(--secondary); }
+      .subtitle { color: var(--muted); text-align: center; margin: 0 0 4px; font-size: 15px; line-height: 1.5; }
+      .subtitle-2 { color: var(--muted); text-align: center; margin: 0 0 28px; font-size: 12px; line-height: 1.5; }
 
       .section-title {
-        font-size: 18px;
-        font-weight: 600;
-        margin-bottom: 20px;
-        color: var(--secondary-color);
-        display: flex;
-        align-items: center;
-        gap: 8px;
+        font-size: 18px; font-weight: 600; margin-bottom: 20px;
+        color: var(--secondary); display: flex; align-items: center; gap: 8px;
       }
 
-      .form-group {
-        margin-bottom: 20px;
+      .form-group { margin-bottom: 20px; }
+      label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px; color: var(--secondary); }
+      input, textarea {
+        width: 100%; padding: 12px 16px; font-size: 16px;
+        border: 1px solid var(--border); border-radius: 8px;
+        transition: border-color .2s;
+      }
+      input:focus, textarea:focus {
+        outline: none; border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(248,196,85,.2);
       }
 
-      label {
-        display: block;
-        margin-bottom: 8px;
-        font-weight: 500;
-        font-size: 14px;
-        color: var(--secondary-color);
+      .btn {
+        width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+        border: none; border-radius: 8px; cursor: pointer;
+        transition: transform .1s, filter .2s;
+      }
+      .btn:hover { filter: brightness(1.05); }
+      .btn:active { transform: translateY(1px); }
+      .btn:disabled { opacity: .7; cursor: not-allowed; }
+      .btn-primary { background: var(--primary); color: #000; }
+      .btn-success { background: #38a169; color: #fff; }
+      .btn-success:hover { filter: brightness(1.1); }
+
+      .divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+      .result-box {
+        margin-top: 16px; padding: 16px; border-radius: 8px;
+        font-size: 14px; display: none;
+      }
+      .result-box.visible { display: block; }
+      .result-box.success {
+        background: var(--green-bg); color: var(--success);
+        border: 1px solid #c6f6d5;
+      }
+      .result-box.error {
+        background: var(--red-bg); color: var(--error);
+        border: 1px solid #fed7d7;
+      }
+      .result-box.info {
+        background: var(--blue-bg); color: #2c5282;
+        border: 1px solid #bee3f8;
+      }
+      .result-box.warning {
+        background: var(--yellow-bg); color: var(--warning);
+        border: 1px solid #fefcbf;
       }
 
-      textarea,
-      input[type="number"],
-      input[type="email"],
-      input[type="text"] {
-        width: 100%;
-        padding: 12px 16px;
-        font-size: 16px;
-        border: 1px solid var(--border-color);
-        border-radius: 8px;
-        transition: border-color 0.2s;
+      /* Identity result fields */
+      .field-row {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 14px; background: #f8fafc;
+        border: 1px solid var(--border); border-radius: 8px;
+        margin-bottom: 8px; font-family: "Monaco","Consolas",monospace;
+        font-size: 13px; word-break: break-all;
       }
+      .field-row .field-label {
+        font-family: "Inter",sans-serif; font-weight: 600;
+        white-space: nowrap; color: var(--secondary); font-size: 12px;
+        min-width: 90px; flex-shrink: 0;
+      }
+      .field-row .field-value { flex: 1; min-width: 0; color: var(--secondary); }
+      .field-row .copy-btn {
+        flex-shrink: 0; padding: 4px 10px; font-size: 11px; font-weight: 500;
+        background: var(--border); color: var(--secondary);
+        border: none; border-radius: 4px; cursor: pointer;
+      }
+      .field-row .copy-btn:hover { background: #cbd5e0; }
+      .field-row.security-warning { border-color: var(--error); background: #fff5f5; border-width: 2px; }
 
-      textarea {
-        resize: vertical;
-        font-family: "Inter", sans-serif;
+      /* Relay health */
+      .relay-list { margin: 12px 0; }
+      .relay-item {
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 12px; border-radius: 6px; font-size: 13px;
+        margin-bottom: 4px;
       }
+      .relay-item.healthy { background: #f0fff4; color: var(--success); }
+      .relay-item.unhealthy { background: #fff5f5; color: var(--error); }
+      .relay-item.checking { background: var(--blue-bg); color: #2c5282; }
+      .relay-item .status-icon { font-size: 16px; }
+      .relay-item .latency { margin-left: auto; font-size: 11px; color: var(--muted); }
+      .relay-item .relay-url { font-family: monospace; font-size: 12px; }
 
-      input:focus,
-      textarea:focus {
-        outline: none;
-        border-color: var(--primary-color);
-        box-shadow: 0 0 0 3px rgba(248, 196, 85, 0.2);
+      .nsec-warning {
+        background: #fff5f5; border: 1px solid #fed7d7;
+        border-radius: 8px; padding: 12px; font-size: 12px;
+        color: var(--error); margin-bottom: 12px;
+        display: flex; align-items: flex-start; gap: 8px;
       }
+      .nsec-warning .warning-icon { font-size: 18px; flex-shrink: 0; }
 
-      button {
-        width: 100%;
-        padding: 14px;
-        font-size: 16px;
-        font-weight: 600;
-        background-color: var(--primary-color);
-        color: #000;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        transition:
-          transform 0.1s,
-          filter 0.2s;
+      .legend {
+        font-size: 12px; color: var(--muted);
+        display: flex; gap: 16px; justify-content: center; margin-bottom: 16px;
       }
-
-      button:hover {
-        filter: brightness(1.05);
-      }
-
-      button:active {
-        transform: translateY(1px);
-      }
-
-      button:disabled {
-        opacity: 0.7;
-        cursor: not-allowed;
-      }
-
-      .divider {
-        height: 1px;
-        background-color: var(--border-color);
-        margin: 32px 0;
-      }
-
-      .code-example {
-        background: #f8fafc;
-        padding: 16px;
-        padding-right: 48px;
-        border-radius: 8px;
-        border: 1px solid var(--border-color);
-        font-family: "Monaco", "Consolas", monospace;
-        font-size: 13px;
-        color: var(--secondary-color);
-        overflow-x: auto;
-        white-space: nowrap;
-        word-break: break-all;
-        margin-top: 16px;
-        position: relative;
-      }
-
-      .copy-btn {
-        width: auto;
-        padding: 4px 8px;
-        font-size: 12px;
-        font-weight: 500;
-        background: var(--border-color);
-        color: var(--secondary-color);
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        position: absolute;
-        top: 8px;
-        right: 8px;
-      }
-
-      .copy-btn:hover {
-        background: #cbd5e0;
-        filter: none;
-      }
-
-      .copy-btn:active {
-        transform: none;
-      }
-
-      .copy-btn-inline {
-        width: auto;
-        display: inline-block;
-        padding: 4px 10px;
-        font-size: 12px;
-        font-weight: 500;
-        background: rgba(39, 103, 73, 0.15);
-        color: inherit;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        margin-top: 8px;
-      }
-
-      .copy-btn-inline:hover {
-        background: rgba(39, 103, 73, 0.25);
-        filter: none;
-      }
-
-      .copy-btn-inline:active {
-        transform: none;
-      }
-
-      #create-result,
-      #pay-result,
-      #invoice-result,
-      #make-invoice-result {
-        margin-top: 16px;
-        padding: 12px;
-        border-radius: 8px;
-        font-size: 14px;
-        display: none;
-      }
-
-      #create-result:not(:empty),
-      #pay-result:not(:empty),
-      #invoice-result:not(:empty),
-      #make-invoice-result:not(:empty) {
-        display: block;
-      }
+      .legend span { display: flex; align-items: center; gap: 4px; }
 
       .footer {
-        text-align: center;
-        margin-top: 40px;
-        font-size: 14px;
-        color: var(--text-muted);
+        text-align: center; margin-top: 40px;
+        font-size: 14px; color: var(--muted);
       }
+      .footer a { color: var(--secondary); text-decoration: none; font-weight: 500; }
+      .footer a:hover { text-decoration: underline; }
 
-      .footer a {
-        color: var(--secondary-color);
-        text-decoration: none;
-        font-weight: 500;
-      }
-
-      .footer a:hover {
-        text-decoration: underline;
+      @media (max-width: 600px) {
+        .card { padding: 20px; }
+        .field-row { flex-wrap: wrap; }
+        .field-row .field-label { min-width: 70px; }
       }
     </style>
   </head>
 
   <body>
     <div class="container">
-      <div class="logo-container">
-        <div
-          data-framer-component-type="SVG"
-          parentsize="0"
-          _constraints="[object Object]"
-          rotation="0"
-          shadows=""
-          class="framer-1rzpk4e"
-          aria-hidden="true"
-          style="
-            image-rendering: pixelated;
-            flex-shrink: 0;
-            background-size: 100% 100%;
-            background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 87 36' overflow='visible'%3E%3Cg%3E%3Cpath d='M 19.959 17.968 C 21.379 17.964 22.802 18.235 24.049 18.72 C 24.049 23.396 20.827 25.18 16.791 25.18 C 16.789 25.184 14.343 30.21 20.912 36 C 14.386 36 9.533 32.009 9.533 27.012 C 9.533 25.574 9.913 24.214 10.588 23.006 C 12.259 20.018 15.935 17.968 19.959 17.968 Z M 33.437 14.365 C 33.762 14.365 34.025 14.621 34.025 14.936 C 34.025 15.252 33.762 15.508 33.437 15.508 C 31.919 15.508 30.687 16.694 30.665 18.165 C 32.092 18.65 33.118 19.995 33.118 21.578 L 33.118 25.184 L 29.489 25.184 C 27.485 25.184 25.86 23.569 25.86 21.578 C 25.86 19.586 27.485 17.971 29.489 17.971 L 29.496 17.971 C 29.62 15.959 31.337 14.365 33.437 14.365 Z M 0.238 12.101 C -0.525 9.647 0.506 8.879 3.939 9.31 C 5.601 9.541 8.689 10.507 11.007 11.548 C 14.776 13.233 17.244 15.111 16.979 16.094 C 16.822 16.677 14.992 17.532 13.173 17.884 C 9.46 18.589 5.902 18.067 3.669 16.523 C 2.171 15.497 0.731 13.609 0.238 12.101 Z M 14.797 1.569 C 16.003 -0.702 17.279 -0.52 19.399 2.196 C 20.41 3.528 21.907 6.381 22.805 8.746 C 24.271 12.586 24.68 15.648 23.793 16.157 C 23.267 16.459 21.365 15.778 19.828 14.749 C 16.701 12.637 14.556 9.768 14.077 7.107 C 13.748 5.329 14.072 2.982 14.797 1.569 Z' fill='rgb(255,224,101)'%3E%3C/path%3E%3Cpath d='M 46.122 25.498 C 44.576 25.498 43.377 25.155 42.527 24.47 C 41.676 23.785 41.251 22.817 41.251 21.566 C 41.251 20.229 41.702 19.21 42.604 18.508 C 43.506 17.805 44.765 17.454 46.38 17.454 L 49.834 17.454 L 49.834 19.664 L 47.308 19.664 C 46.156 19.664 45.349 19.823 44.885 20.139 C 44.421 20.457 44.189 20.906 44.189 21.489 C 44.189 21.986 44.391 22.375 44.795 22.658 C 45.198 22.941 45.761 23.082 46.483 23.082 C 47.136 23.082 47.703 22.937 48.184 22.645 C 48.665 22.354 49.039 21.968 49.305 21.489 C 49.572 21.009 49.705 20.469 49.705 19.87 L 50.555 19.87 C 50.555 21.617 50.203 22.992 49.499 23.994 C 48.794 24.996 47.669 25.498 46.122 25.498 Z M 49.834 25.189 L 49.705 22.774 L 49.705 18.585 C 49.705 17.711 49.615 16.978 49.434 16.387 C 49.254 15.796 48.961 15.343 48.558 15.025 C 48.154 14.709 47.617 14.55 46.947 14.55 C 46.329 14.55 45.787 14.678 45.323 14.935 C 44.859 15.192 44.464 15.595 44.138 16.143 L 41.612 15.218 C 41.886 14.653 42.252 14.126 42.707 13.638 C 43.162 13.149 43.738 12.76 44.434 12.468 C 45.13 12.177 45.967 12.031 46.947 12.031 C 48.201 12.031 49.25 12.276 50.091 12.764 C 50.933 13.252 51.556 13.95 51.96 14.858 C 52.364 15.767 52.566 16.863 52.566 18.148 L 52.489 25.189 Z M 54.834 25.189 L 54.834 7.2 L 57.72 7.2 L 57.72 25.189 Z M 60.272 25.189 L 60.272 7.2 L 63.159 7.2 L 63.159 22.799 L 63.004 25.189 Z M 67.231 25.498 C 66.148 25.498 65.216 25.219 64.435 24.662 C 63.652 24.106 63.056 23.322 62.643 22.311 C 62.231 21.3 62.024 20.118 62.024 18.764 C 62.024 17.394 62.231 16.207 62.643 15.205 C 63.056 14.203 63.652 13.424 64.435 12.867 C 65.216 12.31 66.148 12.031 67.231 12.031 C 68.399 12.031 69.418 12.31 70.286 12.867 C 71.153 13.424 71.832 14.203 72.322 15.205 C 72.811 16.207 73.056 17.394 73.056 18.764 C 73.056 20.118 72.811 21.3 72.322 22.311 C 71.832 23.322 71.153 24.106 70.286 24.662 C 69.418 25.219 68.399 25.498 67.231 25.498 Z M 66.51 22.876 C 67.196 22.876 67.806 22.701 68.339 22.349 C 68.872 21.999 69.297 21.514 69.615 20.897 C 69.933 20.281 70.092 19.57 70.092 18.764 C 70.092 17.959 69.941 17.248 69.641 16.631 C 69.34 16.015 68.923 15.535 68.391 15.192 C 67.858 14.85 67.24 14.678 66.535 14.678 C 65.882 14.678 65.298 14.85 64.783 15.192 C 64.267 15.535 63.867 16.015 63.584 16.631 C 63.3 17.248 63.159 17.959 63.159 18.764 C 63.159 19.57 63.3 20.281 63.584 20.897 C 63.867 21.514 64.263 21.999 64.77 22.349 C 65.276 22.701 65.856 22.876 66.51 22.876 Z M 78.726 25.189 L 72.953 12.34 L 76.097 12.34 L 80.582 23.159 L 81.51 25.189 Z M 76.433 30.637 C 76.02 30.637 75.56 30.56 75.054 30.406 C 74.547 30.252 74.061 30.055 73.598 29.815 L 74.68 27.476 C 75.006 27.631 75.307 27.755 75.582 27.849 C 75.857 27.943 76.08 27.99 76.252 27.99 C 76.664 27.99 77.012 27.883 77.296 27.669 C 77.58 27.455 77.807 27.142 77.979 26.731 L 79.5 23.185 L 83.856 12.34 L 87 12.34 L 81.021 26.551 C 80.659 27.374 80.294 28.093 79.925 28.71 C 79.555 29.327 79.096 29.802 78.546 30.136 C 77.996 30.47 77.291 30.637 76.433 30.637 Z' fill='rgb(0,0,0)'%3E%3C/path%3E%3C/g%3E%3C/svg%3E&quot;);
-            width: 87px;
-            height: 36px;
-            margin: 0 auto;
-            opacity: 1;
-          "
-        ></div>
+      <div class="logo">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 36" width="87" height="36">
+          <path d="M19.959 17.968c1.42-.004 2.843.267 4.09.752 0 4.676-3.222 6.46-7.258 6.46-.002.004-2.448 5.03 4.121 10.82-6.526 0-11.379-3.991-11.379-8.988 0-1.438.38-2.798 1.055-4.006 1.671-2.988 5.347-5.038 9.371-5.038zM33.437 14.365c.325 0 .588.256.588.571s-.263.571-.588.571c-1.518 0-2.75 1.186-2.772 2.657 1.427.485 2.453 1.83 2.453 3.413v3.607h-3.629c-2.004 0-3.629-1.615-3.629-3.606s1.625-3.607 3.629-3.607h.007c.124-2.012 1.841-3.606 3.941-3.606zM.238 12.101c-.763-2.454.268-3.222 3.701-2.791 1.662.231 4.75 1.197 7.068 2.238 3.769 1.685 6.237 3.563 5.972 4.546-.157.583-1.987 1.438-3.806 1.79-3.713.705-7.271.183-9.504-1.361-1.498-1.026-2.938-2.914-3.431-4.422zM14.797 1.569c1.206-2.271 2.482-2.089 4.602.627 1.011 1.332 2.508 4.185 3.406 6.55 1.466 3.84 1.875 6.902.988 7.411-.526.302-2.428-.379-3.965-1.408-3.127-2.112-5.272-4.981-5.751-7.642-.329-1.778-.005-4.125.72-5.538z" fill="#ffe065"/>
+          <text x="43" y="26" font-family="Inter,sans-serif" font-weight="700" font-size="16" fill="#2d3748">NWC Faucet</text>
+        </svg>
       </div>
 
-      <div class="card">
-        <h1>NWC Faucet</h1>
+      <!-- === CUSTOM IDENTITY SECTION === -->
+      <div class="card" id="identity-card">
+        <h1>Create Test Identity + Wallet</h1>
         <p class="subtitle">
-          Create dummy sub-wallets for testing the
-          <a href="https://nwc.dev" class="link" target="_blank">NWC protocol</a
-          >.
+          Get a full Nostr identity, Lightning wallet, and NIP-05 in one click
         </p>
-        <p class="subtitle-2">
-          Balances are not real and exist only inside the NWC Faucet.
-        </p>
+        <p class="subtitle-2">All test wallets exist only inside the NWC Faucet on shopstrhub.store</p>
 
+        <div class="form-group">
+          <label for="desiredUsername">Choose your username</label>
+          <input
+            type="text"
+            id="desiredUsername"
+            placeholder="e.g. alice, bob, tester42"
+            maxlength="20"
+            minlength="3"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">3-20 characters. Letters, numbers, hyphens and underscores only.</div>
+        </div>
+
+        <button type="button" class="btn btn-success" id="create-identity-btn">
+          ✨ Create My Identity + Wallet
+        </button>
+
+        <!-- Progress / Status -->
+        <div id="identity-status" class="result-box"></div>
+
+        <!-- Relay Health Results -->
+        <div id="relay-health-section" style="display:none;">
+          <div class="divider"></div>
+          <div class="section-title">📡 Relay Health Check</div>
+          <div id="relay-list" class="relay-list"></div>
+        </div>
+
+        <!-- Identity Results -->
+        <div id="identity-results" style="display:none;">
+          <div class="divider"></div>
+          <div class="section-title">✅ Identity Created</div>
+
+          <div class="field-row" id="field-lnaddress">
+            <span class="field-label">Lightning</span>
+            <span class="field-value" id="val-lnaddress"></span>
+            <button class="copy-btn" onclick="copyField('val-lnaddress')">Copy</button>
+          </div>
+
+          <div class="field-row" id="field-nip05">
+            <span class="field-label">NIP-05</span>
+            <span class="field-value" id="val-nip05"></span>
+            <button class="copy-btn" onclick="copyField('val-nip05')">Copy</button>
+          </div>
+
+          <div class="field-row" id="field-npub">
+            <span class="field-label">npub</span>
+            <span class="field-value" id="val-npub"></span>
+            <button class="copy-btn" onclick="copyField('val-npub')">Copy</button>
+          </div>
+
+          <div class="field-row security-warning" id="field-nsec">
+            <span class="field-label">nsec</span>
+            <span class="field-value" id="val-nsec"></span>
+            <button class="copy-btn" onclick="copyField('val-nsec')">Copy</button>
+          </div>
+
+          <div class="nsec-warning">
+            <span class="warning-icon">⚠️</span>
+            <div>
+              <strong>Security Warning:</strong> Your nsec (private key) gives full access to this identity.
+              Store it securely and never share it with anyone. This is a test identity but the same
+              rules apply — treat it like a password.
+            </div>
+          </div>
+
+          <div class="field-row" id="field-connection">
+            <span class="field-label">Secret</span>
+            <span class="field-value" id="val-connection"></span>
+            <button class="copy-btn" onclick="copyField('val-connection')">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === LEGACY WALLET SECTION === -->
+      <div class="card">
         <h2 class="section-title">🚀 Create Dummy Sub-Wallet</h2>
         <form id="create-form">
           <div class="form-group">
             <label for="balance">Starting Balance (sats)</label>
-            <input
-              type="number"
-              id="balance"
-              name="balance"
-              value="10000"
-              min="0"
-            />
+            <input type="number" id="balance" name="balance" value="10000" min="0" />
           </div>
-          <button type="submit">Create Wallet</button>
+          <button type="submit" class="btn btn-primary">Create Wallet</button>
         </form>
-        <div id="create-result"></div>
-
-        <div class="code-example" id="create-curl-example">
-          <button
-            class="copy-btn"
-            onclick="copyCodeExample('create-curl-example')"
-          >
-            Copy
-          </button>
-          curl -X POST https://faucet.nwc.dev?balance=<span id="balance-value"
-            >10000</span
-          >
+        <div id="create-result" class="result-box"></div>
+        <div class="field-row" style="margin-top:12px;">
+          <span class="field-value" id="create-curl-example">
+            curl -X POST https://faucet.shopstrhub.store?balance=<span id="balance-value">10000</span>
+          </span>
+          <button class="copy-btn" onclick="copyTextContent('create-curl-example')">Copy</button>
         </div>
 
         <div class="divider"></div>
 
         <h2 class="section-title">⚡ Top Up Sub-Wallet</h2>
-        <p
-          style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px"
-        >
+        <p style="font-size:14px; color:var(--muted); margin-bottom:20px;">
           Send sats to a faucet wallet lightning address
         </p>
-
         <form id="pay-form">
           <div class="form-group">
             <label for="lightningAddress">Lightning Address</label>
-            <input
-              type="email"
-              id="lightningAddress"
-              name="lightningAddress"
-              value=""
-              placeholder="nwcxxxxxxxxxx@getalby.com"
-              required
-            />
+            <input type="email" id="lightningAddress" placeholder="nwcxxxxxxxxxx@getalby.com" required />
           </div>
           <div class="form-group">
             <label for="amount">Amount (sats)</label>
-            <input
-              type="number"
-              id="amount"
-              name="amount"
-              value="1000"
-              min="1"
-              required
-            />
+            <input type="number" id="amount" value="1000" min="1" required />
           </div>
-          <button type="submit">Top up</button>
+          <button type="submit" class="btn btn-primary">Top up</button>
         </form>
-        <div id="pay-result"></div>
-
-        <div class="code-example" id="pay-curl-example">
-          <button
-            class="copy-btn"
-            onclick="copyCodeExample('pay-curl-example')"
-          >
-            Copy
-          </button>
-          curl -X POST \&nbsp;<br />https://faucet.nwc.dev/wallets/<span
-            id="ln-address-value"
-            >nwcxxxxxxxxxx</span
-          >/topup?amount=<span id="amount-value">1000</span>
-        </div>
+        <div id="pay-result" class="result-box"></div>
 
         <div class="divider"></div>
 
         <h2 class="section-title">💸 Pay Invoice</h2>
-        <p
-          style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px"
-        >
-          Pay a BOLT-11 lightning invoice from the faucet
-        </p>
-
         <form id="invoice-form">
           <div class="form-group">
             <label for="invoice">BOLT-11 Invoice</label>
-            <textarea
-              id="invoice"
-              name="invoice"
-              rows="3"
-              placeholder="lnbc..."
-              required
-            ></textarea>
+            <textarea id="invoice" rows="3" placeholder="lnbc..." required></textarea>
           </div>
-          <button type="submit">Pay Invoice</button>
+          <button type="submit" class="btn btn-primary">Pay Invoice</button>
         </form>
-        <div id="invoice-result"></div>
-
-        <div class="code-example" id="invoice-curl-example">
-          <button
-            class="copy-btn"
-            onclick="copyCodeExample('invoice-curl-example')"
-          >
-            Copy
-          </button>
-          curl -X POST \&nbsp;<br />https://faucet.nwc.dev/pay-invoice?invoice=lnbc...
-        </div>
+        <div id="invoice-result" class="result-box"></div>
 
         <div class="divider"></div>
 
         <h2 class="section-title">🧾 Make Invoice</h2>
-        <p
-          style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px"
-        >
-          Create a BOLT-11 lightning invoice from the faucet
-        </p>
-
         <form id="make-invoice-form">
           <div class="form-group">
             <label for="invoiceAmount">Amount (sats)</label>
-            <input
-              type="number"
-              id="invoiceAmount"
-              name="amount"
-              value="1000"
-              min="1"
-              required
-            />
+            <input type="number" id="invoiceAmount" value="1000" min="1" />
           </div>
           <div class="form-group">
             <label for="invoiceDescription">Description (optional)</label>
-            <input
-              type="text"
-              id="invoiceDescription"
-              name="description"
-              placeholder="e.g. Test payment"
-            />
+            <input type="text" id="invoiceDescription" placeholder="e.g. Test payment" />
           </div>
-          <button type="submit">Create Invoice</button>
+          <button type="submit" class="btn btn-primary">Create Invoice</button>
         </form>
-        <div id="make-invoice-result"></div>
-
-        <div class="code-example" id="make-invoice-curl-example">
-          <button
-            class="copy-btn"
-            onclick="copyCodeExample('make-invoice-curl-example')"
-          >
-            Copy
-          </button>
-          curl -X POST \&nbsp;<br />https://faucet.nwc.dev/make-invoice?amount=<span
-            id="invoice-amount-value"
-            >1000</span
-          ><span id="invoice-description-param"></span>
-        </div>
+        <div id="make-invoice-result" class="result-box"></div>
       </div>
 
       <div class="footer">
         Sub-wallets powered by
         <a href="https://github.com/getAlby/hub" target="_blank">Alby Hub</a> •
-        <a href="https://github.com/getAlby/nwc-faucet" target="_blank"
-          >Faucet Docs</a
-        >
+        <a href="https://github.com/welliv/nwc-faucet" target="_blank">Faucet Docs</a>
       </div>
     </div>
 
     <script>
-      function copyText(btn, text) {
-        navigator.clipboard.writeText(text).then(function () {
-          const original = btn.textContent;
-          btn.textContent = "Copied!";
-          setTimeout(function () {
-            btn.textContent = original;
-          }, 1500);
+      // === UTILITY ===
+      function copyText(text) {
+        navigator.clipboard.writeText(text).then(() => {
+          // flash feedback
+        }).catch(() => {
+          // fallback
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
         });
       }
 
-      function copyCodeExample(id) {
+      function copyField(id) {
         const el = document.getElementById(id);
-        const text = el.textContent
-          .replace(/\s*Copy\s*/, "")
-          .trim()
-          .replace(/\s+/g, " ");
-        const btn = el.querySelector(".copy-btn");
-        navigator.clipboard.writeText(text).then(function () {
-          btn.textContent = "Copied!";
-          setTimeout(function () {
-            btn.textContent = "Copy";
-          }, 1500);
+        if (el) copyText(el.textContent);
+      }
+
+      function copyTextContent(id) {
+        const el = document.getElementById(id);
+        if (el) copyText(el.textContent.replace(/\s+/g, " ").trim());
+      }
+
+      // === CUSTOM IDENTITY ===
+      const usernameInput = document.getElementById("desiredUsername");
+      const createBtn = document.getElementById("create-identity-btn");
+      const statusDiv = document.getElementById("identity-status");
+
+      function showStatus(msg, type) {
+        statusDiv.innerHTML = msg;
+        statusDiv.className = "result-box visible " + type;
+      }
+
+      function showRelayHealth(relays) {
+        const section = document.getElementById("relay-health-section");
+        const list = document.getElementById("relay-list");
+        section.style.display = "block";
+        list.innerHTML = "";
+        relays.forEach(r => {
+          const item = document.createElement("div");
+          item.className = "relay-item " + r.status;
+          const icon = r.status === "healthy" ? "✅" : "❌";
+          const latency = r.latency !== null ? r.latency + "ms" : "—";
+          item.innerHTML = `
+            <span class="status-icon">${icon}</span>
+            <span class="relay-url">${r.url}</span>
+            <span class="latency">${latency}</span>
+          `;
+          list.appendChild(item);
         });
       }
 
-      // Create Wallet Inputs
+      function showIdentityResults(data) {
+        const section = document.getElementById("identity-results");
+        document.getElementById("val-lnaddress").textContent = data.wallet.lightningAddress || "—";
+        document.getElementById("val-nip05").textContent = data.nip05;
+        document.getElementById("val-npub").textContent = data.identity.npub;
+        document.getElementById("val-nsec").textContent = data.identity.nsec;
+        document.getElementById("val-connection").textContent = data.wallet.connectionSecret || "—";
+        section.style.display = "block";
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function showCheckingRelays() {
+        const section = document.getElementById("relay-health-section");
+        const list = document.getElementById("relay-list");
+        section.style.display = "block";
+        const relays = [
+          "wss://relay.damus.io",
+          "wss://nos.lol",
+          "wss://relay.nostr.band",
+          "wss://nostr.wine",
+          "wss://relay.primal.net",
+          "wss://nostr.fmt.wiz.biz",
+        ];
+        list.innerHTML = "";
+        relays.forEach(url => {
+          const item = document.createElement("div");
+          item.className = "relay-item checking";
+          item.innerHTML = `
+            <span class="status-icon">⏳</span>
+            <span class="relay-url">${url}</span>
+            <span class="latency">checking...</span>
+          `;
+          list.appendChild(item);
+        });
+      }
+
+      createBtn.addEventListener("click", async function () {
+        const username = usernameInput.value.trim().toLowerCase();
+
+        if (!username || username.length < 3) {
+          showStatus("Please enter a username (3-20 characters).", "error");
+          return;
+        }
+
+        this.disabled = true;
+        this.textContent = "⏳ Creating your identity...";
+        showStatus("Checking relay health...", "info");
+        showCheckingRelays();
+
+        try {
+          const response = await fetch("/create-custom-identity", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ desiredUsername: username }),
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            showStatus(`❌ ${data.error || "Failed to create identity"}`, "error");
+            return;
+          }
+
+          // Show relay health results
+          showRelayHealth(data.relayHealth);
+
+          // Show success
+          showStatus("✅ Identity created successfully!", "success");
+          showIdentityResults(data);
+        } catch (error) {
+          showStatus(`❌ ${error.message}`, "error");
+        } finally {
+          this.disabled = false;
+          this.textContent = "✨ Create My Identity + Wallet";
+        }
+      });
+
+      // === LEGACY WALLET CREATION ===
       const balanceInput = document.getElementById("balance");
       const balanceValue = document.getElementById("balance-value");
-
       balanceInput.addEventListener("input", function () {
         balanceValue.textContent = this.value || "10000";
       });
 
-      // Top Up Inputs
+      document.getElementById("create-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const resultDiv = document.getElementById("create-result");
+        const button = this.querySelector("button");
+        resultDiv.innerHTML = "Creating wallet...";
+        resultDiv.className = "result-box visible info";
+        button.disabled = true;
+        try {
+          const response = await fetch(`/?balance=${balanceInput.value}`, { method: "POST" });
+          if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.error || "Failed to create sub-wallet");
+          }
+          const connectionString = await response.text();
+          resultDiv.innerHTML = `<strong>✅ Wallet Connection Created!</strong><br>
+            <span style="font-size:12px; opacity:.8; word-break:break-all;">${connectionString}</span><br>
+            <button class="copy-btn" style="margin-top:8px;" onclick="copyText('${connectionString.replace(/'/g, "\\'")}')">Copy</button>
+            <div style="font-size:12px; opacity:.7; margin-top:8px;">ℹ️ Connect within 24h. Unused connections deleted after 60 days.</div>`;
+          resultDiv.className = "result-box visible success";
+        } catch (error) {
+          resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
+          resultDiv.className = "result-box visible error";
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      // === TOP UP ===
       const lnAddressInput = document.getElementById("lightningAddress");
       const amountInput = document.getElementById("amount");
-      const lnAddressValue = document.getElementById("ln-address-value");
-      const amountValue = document.getElementById("amount-value");
-
-      function updatePayExample() {
-        if (lnAddressInput.value) {
-          lnAddressValue.textContent = lnAddressInput.value.split("@")[0];
+      document.getElementById("pay-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const resultDiv = document.getElementById("pay-result");
+        const button = this.querySelector("button");
+        resultDiv.innerHTML = "Processing payment...";
+        resultDiv.className = "result-box visible info";
+        button.disabled = true;
+        try {
+          const response = await fetch(
+            `/wallets/${lnAddressInput.value}/topup?amount=${amountInput.value}`,
+            { method: "POST" }
+          );
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Payment failed");
+          resultDiv.innerHTML = `<strong>✅ Payment Successful!</strong><br>Amount: ${data.amount} sats`;
+          resultDiv.className = "result-box visible success";
+        } catch (error) {
+          resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
+          resultDiv.className = "result-box visible error";
+        } finally {
+          button.disabled = false;
         }
-        amountValue.textContent = amountInput.value || "1000";
-      }
+      });
 
-      lnAddressInput.addEventListener("input", updatePayExample);
-      amountInput.addEventListener("input", updatePayExample);
+      // === PAY INVOICE ===
+      document.getElementById("invoice-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const resultDiv = document.getElementById("invoice-result");
+        const button = this.querySelector("button");
+        const invoiceInput = document.getElementById("invoice");
+        resultDiv.innerHTML = "Processing payment...";
+        resultDiv.className = "result-box visible info";
+        button.disabled = true;
+        try {
+          const response = await fetch("/pay-invoice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ invoice: invoiceInput.value.trim() }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Payment failed");
+          resultDiv.innerHTML = `<strong>✅ Payment Successful!</strong><br>
+            <span style="font-size:12px; word-break:break-all;">Preimage: ${data.preimage}</span><br>
+            <button class="copy-btn" style="margin-top:8px;" onclick="copyText('${data.preimage}')">Copy Preimage</button>`;
+          resultDiv.className = "result-box visible success";
+        } catch (error) {
+          resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
+          resultDiv.className = "result-box visible error";
+        } finally {
+          button.disabled = false;
+        }
+      });
 
-      // Handle Create Wallet Submit
-      document
-        .getElementById("create-form")
-        .addEventListener("submit", async function (e) {
-          e.preventDefault();
-          const resultDiv = document.getElementById("create-result");
-          const button = this.querySelector("button");
-
-          resultDiv.textContent = "Creating wallet...";
-          resultDiv.style.backgroundColor = "#EBF8FF";
-          resultDiv.style.color = "#2C5282";
-          resultDiv.style.border = "1px solid #BEE3F8";
-          button.disabled = true;
-
-          try {
-            const response = await fetch(`/?balance=${balanceInput.value}`, {
-              method: "POST",
-            });
-
-            if (!response.ok) {
-              const data = await response.json();
-              throw new Error(data.error || "Failed to create sub-wallet");
-            }
-
-            const connectionString = await response.text();
-
-            resultDiv.innerHTML = `<strong>✅ Wallet Connection Created!</strong><br><span style="font-size:12px; opacity: 0.8; overflow-wrap: break-word;">${connectionString}</span><br><button class="copy-btn-inline" id="copy-connection-string">Copy</button><div style="font-size:12px; opacity: 0.7; margin-top: 8px;">ℹ️ Connect to your sub-wallet within 24 hours. Unused connections are deleted after 60 days.</div>`;
-            document
-              .getElementById("copy-connection-string")
-              .addEventListener("click", function () {
-                copyText(this, connectionString);
-              });
-            resultDiv.style.backgroundColor = "#F0FFF4";
-            resultDiv.style.color = "#276749";
-            resultDiv.style.border = "1px solid #C6F6D5";
-          } catch (error) {
-            resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
-            resultDiv.style.backgroundColor = "#FFF5F5";
-            resultDiv.style.color = "#C53030";
-            resultDiv.style.border = "1px solid #FED7D7";
-          } finally {
-            button.disabled = false;
-          }
-        });
-
-      // Handle Pay Submit
-      document
-        .getElementById("pay-form")
-        .addEventListener("submit", async function (e) {
-          e.preventDefault();
-          const resultDiv = document.getElementById("pay-result");
-          const button = this.querySelector("button");
-
-          resultDiv.textContent = "Processing payment...";
-          resultDiv.style.backgroundColor = "#EBF8FF";
-          resultDiv.style.color = "#2C5282";
-          resultDiv.style.border = "1px solid #BEE3F8";
-          button.disabled = true;
-
-          try {
-            const response = await fetch(
-              `/wallets/${lnAddressInput.value}/topup?amount=${amountInput.value}`,
-              {
-                method: "POST",
-              },
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-              throw new Error(data.error || "Payment failed");
-            }
-
-            resultDiv.innerHTML = `<strong>✅ Payment Successful!</strong><br><span style="font-size:12px; opacity: 0.8; overflow-wrap: break-word;">Amount: ${data.amount}</span>`;
-            resultDiv.style.backgroundColor = "#F0FFF4";
-            resultDiv.style.color = "#276749";
-            resultDiv.style.border = "1px solid #C6F6D5";
-          } catch (error) {
-            resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
-            resultDiv.style.backgroundColor = "#FFF5F5";
-            resultDiv.style.color = "#C53030";
-            resultDiv.style.border = "1px solid #FED7D7";
-          } finally {
-            button.disabled = false;
-          }
-        });
-
-      // Handle Pay Invoice Submit
-      document
-        .getElementById("invoice-form")
-        .addEventListener("submit", async function (e) {
-          e.preventDefault();
-          const resultDiv = document.getElementById("invoice-result");
-          const button = this.querySelector("button");
-          const invoiceInput = document.getElementById("invoice");
-
-          resultDiv.textContent = "Processing payment...";
-          resultDiv.style.backgroundColor = "#EBF8FF";
-          resultDiv.style.color = "#2C5282";
-          resultDiv.style.border = "1px solid #BEE3F8";
-          button.disabled = true;
-
-          try {
-            const response = await fetch("/pay-invoice", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ invoice: invoiceInput.value.trim() }),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-              throw new Error(data.error || "Payment failed");
-            }
-
-            resultDiv.innerHTML = `<strong>✅ Payment Successful!</strong><br><span style="font-size:12px; opacity: 0.8; overflow-wrap: break-word;">Preimage: ${data.preimage}</span><br><button class="copy-btn-inline" id="copy-preimage">Copy Preimage</button>`;
-            document
-              .getElementById("copy-preimage")
-              .addEventListener("click", function () {
-                copyText(this, data.preimage);
-              });
-            resultDiv.style.backgroundColor = "#F0FFF4";
-            resultDiv.style.color = "#276749";
-            resultDiv.style.border = "1px solid #C6F6D5";
-          } catch (error) {
-            resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
-            resultDiv.style.backgroundColor = "#FFF5F5";
-            resultDiv.style.color = "#C53030";
-            resultDiv.style.border = "1px solid #FED7D7";
-          } finally {
-            button.disabled = false;
-          }
-        });
-
-      // Make Invoice Inputs
-      const invoiceAmountInput = document.getElementById("invoiceAmount");
-      const invoiceAmountValue = document.getElementById(
-        "invoice-amount-value",
-      );
-      const invoiceDescriptionInput =
-        document.getElementById("invoiceDescription");
-      const invoiceDescriptionParam = document.getElementById(
-        "invoice-description-param",
-      );
-
-      function updateMakeInvoiceExample() {
-        invoiceAmountValue.textContent = invoiceAmountInput.value || "1000";
-        const desc = invoiceDescriptionInput.value.trim();
-        invoiceDescriptionParam.textContent = desc
-          ? `&description=${encodeURIComponent(desc)}`
-          : "";
-      }
-
-      invoiceAmountInput.addEventListener("input", updateMakeInvoiceExample);
-      invoiceDescriptionInput.addEventListener(
-        "input",
-        updateMakeInvoiceExample,
-      );
-
-      // Handle Make Invoice Submit
-      document
-        .getElementById("make-invoice-form")
-        .addEventListener("submit", async function (e) {
-          e.preventDefault();
-          const resultDiv = document.getElementById("make-invoice-result");
-          const button = this.querySelector("button");
-
-          resultDiv.textContent = "Creating invoice...";
-          resultDiv.style.backgroundColor = "#EBF8FF";
-          resultDiv.style.color = "#2C5282";
-          resultDiv.style.border = "1px solid #BEE3F8";
-          button.disabled = true;
-
-          try {
-            const descriptionInput =
-              document.getElementById("invoiceDescription");
-            const params = new URLSearchParams({
-              amount: invoiceAmountInput.value,
-            });
-            if (descriptionInput.value.trim()) {
-              params.set("description", descriptionInput.value.trim());
-            }
-            const response = await fetch(`/make-invoice?${params}`, {
-              method: "POST",
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-              throw new Error(data.error || "Failed to create invoice");
-            }
-
-            resultDiv.innerHTML = `<strong>✅ Invoice Created!</strong><br><span style="font-size:12px; opacity: 0.8; overflow-wrap: break-word;">${data.invoice}</span><br><button class="copy-btn-inline" id="copy-invoice">Copy Invoice</button>`;
-            document
-              .getElementById("copy-invoice")
-              .addEventListener("click", function () {
-                copyText(this, data.invoice);
-              });
-            resultDiv.style.backgroundColor = "#F0FFF4";
-            resultDiv.style.color = "#276749";
-            resultDiv.style.border = "1px solid #C6F6D5";
-          } catch (error) {
-            resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
-            resultDiv.style.backgroundColor = "#FFF5F5";
-            resultDiv.style.color = "#C53030";
-            resultDiv.style.border = "1px solid #FED7D7";
-          } finally {
-            button.disabled = false;
-          }
-        });
+      // === MAKE INVOICE ===
+      document.getElementById("make-invoice-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const resultDiv = document.getElementById("make-invoice-result");
+        const button = this.querySelector("button");
+        const invoiceAmount = document.getElementById("invoiceAmount");
+        const invoiceDesc = document.getElementById("invoiceDescription");
+        resultDiv.innerHTML = "Creating invoice...";
+        resultDiv.className = "result-box visible info";
+        button.disabled = true;
+        try {
+          const params = new URLSearchParams({ amount: invoiceAmount.value });
+          if (invoiceDesc.value.trim()) params.set("description", invoiceDesc.value.trim());
+          const response = await fetch(`/make-invoice?${params}`, { method: "POST" });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Failed to create invoice");
+          resultDiv.innerHTML = `<strong>✅ Invoice Created!</strong><br>
+            <span style="font-size:12px; word-break:break-all;">${data.invoice}</span><br>
+            <button class="copy-btn" style="margin-top:8px;" onclick="copyText('${data.invoice}')">Copy Invoice</button>`;
+          resultDiv.className = "result-box visible success";
+        } catch (error) {
+          resultDiv.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
+          resultDiv.className = "result-box visible error";
+        } finally {
+          button.disabled = false;
+        }
+      });
     </script>
   </body>
 </html>

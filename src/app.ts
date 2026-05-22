@@ -4,6 +4,15 @@ import fastifyStatic from "@fastify/static";
 import fastifyBody from "@fastify/formbody";
 import fastifyCors from "@fastify/cors";
 import path from "path";
+import fs from "fs";
+import { generateNostrIdentity } from "./nostr.js";
+import {
+  isUsernameAvailable,
+  addNip05Entry,
+  getNip05Address,
+  NOSTR_JSON_PATH,
+} from "./nip05.js";
+import { checkRelayHealth, DEFAULT_RELAYS } from "./relayHealth.js";
 
 const APP_NAME_PREFIX = "nwc";
 
@@ -206,8 +215,23 @@ const fastify = Fastify({ logger: true });
 
 // Register static file serving for the HTML page
 fastify.register(fastifyStatic, {
-  root: path.join(__dirname),
+  root: [path.join(__dirname), path.join(__dirname, "..", "public")],
   prefix: "/",
+  decorateReply: false,
+});
+
+// Serve .well-known/nostr.json for NIP-05 verification
+fastify.get("/.well-known/nostr.json", async (request, reply) => {
+  const name = (request.query as { name?: string }).name;
+  try {
+    const data = JSON.parse(fs.readFileSync(NOSTR_JSON_PATH, "utf-8"));
+    if (name && data.names[name]) {
+      return reply.send({ names: { [name]: data.names[name] } });
+    }
+    return reply.send(data);
+  } catch {
+    return reply.send({ names: {} });
+  }
 });
 
 fastify.register(fastifyBody);
@@ -405,6 +429,91 @@ fastify.post("/pay-invoice", async (request, reply) => {
     reply.status(500).send({ error: errorMessage });
   }
 });
+
+const USERNAME_REGEX = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
+
+fastify.post<{ Body: { desiredUsername?: string } }>(
+  "/create-custom-identity",
+  async (request, reply) => {
+    const desiredUsername = request.body?.desiredUsername?.toLowerCase().trim();
+
+    try {
+      // 1. Validate username
+      if (!desiredUsername) {
+        return reply.status(400).send({ error: "Username is required" });
+      }
+      if (desiredUsername.length < 3 || desiredUsername.length > 20) {
+        return reply
+          .status(400)
+          .send({ error: "Username must be 3-20 characters" });
+      }
+      if (!USERNAME_REGEX.test(desiredUsername)) {
+        return reply.status(400).send({
+          error:
+            "Username can only contain lowercase letters, numbers, hyphens, underscores. Must start and end with a letter or number.",
+        });
+      }
+
+      // 2. Check availability
+      if (!isUsernameAvailable(desiredUsername)) {
+        return reply.status(409).send({
+          error: `Username '${desiredUsername}' is already taken`,
+        });
+      }
+
+      const relayHealth = await checkRelayHealth(DEFAULT_RELAYS);
+      const healthyRelays = relayHealth
+        .filter((r) => r.status === "healthy")
+        .map((r) => r.url);
+
+      // 4. Generate Nostr keys
+      const identity = generateNostrIdentity();
+
+      // 5. Create test wallet via Alby Hub
+      let wallet = { lightningAddress: "", connectionSecret: "" };
+      try {
+        const newApp = await createApp();
+        if (healthyRelays.length > 0) {
+          // transfer sats to the new app
+        }
+        await createLightningAddress(newApp.id, desiredUsername);
+        wallet = {
+          lightningAddress: `${desiredUsername}@getalby.com`,
+          connectionSecret: newApp.pairingUri,
+        };
+      } catch (walletErr) {
+        console.warn("Wallet creation failed, continuing:", walletErr);
+        // still return the Nostr identity even if wallet fails
+      }
+
+      // 6. Save NIP-05 entry with healthy relays
+      addNip05Entry(desiredUsername, identity.pubkeyHex, healthyRelays);
+      const nip05 = getNip05Address(desiredUsername);
+      const lightningAddress = `${desiredUsername}@faucet.shopstrhub.store`;
+
+      return reply.send({
+        success: true,
+        username: desiredUsername,
+        identity: {
+          npub: identity.npub,
+          nsec: identity.nsec,
+          pubkeyHex: identity.pubkeyHex,
+        },
+        wallet: {
+          lightningAddress,
+          connectionSecret: wallet.connectionSecret,
+        },
+        nip05,
+        relayHealth,
+      });
+    } catch (error) {
+      console.error("Create identity failed:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      reply.status(500).send({ error: errorMessage });
+    }
+  }
+);
 
 const start = async () => {
   try {
