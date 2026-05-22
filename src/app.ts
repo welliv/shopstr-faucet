@@ -482,7 +482,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
       const identity = generateNostrIdentity();
 
       // 5. Create test wallet via Alby Hub
-      let wallet = { lightningAddress: "", connectionSecret: "" };
+      let wallet;
       try {
         const newApp = await createApp();
         if (healthyRelays.length > 0) {
@@ -495,8 +495,12 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
         };
         saveUsernameAppId(desiredUsername, newApp.id);
       } catch (walletErr) {
-        console.warn("Wallet creation failed, continuing:", walletErr);
-        // still return the Nostr identity even if wallet fails
+        console.error("Wallet creation failed:", walletErr);
+        const message =
+          walletErr instanceof Error ? walletErr.message : String(walletErr);
+        return reply.status(400).send({
+          error: `Wallet creation failed for this username: ${message}. Please try a different username.`,
+        });
       }
 
       // 6. Save NIP-05 entry with healthy relays
