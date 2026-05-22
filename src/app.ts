@@ -3,8 +3,8 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyBody from "@fastify/formbody";
 import fastifyCors from "@fastify/cors";
-import path from "path";
 import fs from "fs";
+import path from "path";
 import { generateNostrIdentity } from "./nostr.js";
 import {
   isUsernameAvailable,
@@ -243,7 +243,8 @@ fastify.get("/", async (request, reply) => {
   reply.header("Cache-Control", "no-cache, no-store, must-revalidate");
   reply.header("Pragma", "no-cache");
   reply.header("Expires", "0");
-  return reply.sendFile("index.html");
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf-8");
+  return reply.type("text/html").send(html);
 });
 
 fastify.post("/", async (request, reply) => {
