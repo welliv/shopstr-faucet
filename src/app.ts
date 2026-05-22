@@ -215,9 +215,8 @@ const fastify = Fastify({ logger: true });
 
 // Register static file serving for the HTML page
 fastify.register(fastifyStatic, {
-  root: [path.join(__dirname), path.join(__dirname, "..", "public")],
+  root: path.join(__dirname),
   prefix: "/",
-  decorateReply: false,
 });
 
 // Serve .well-known/nostr.json for NIP-05 verification

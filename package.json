@@ -4,7 +4,7 @@
   "main": "dist/app.js",
   "scripts": {
     "dev": "tsx watch src/app.ts",
-    "build": "tsc && cp src/index.html dist",
+    "build": "tsc && cp src/index.html dist && cp -r public dist/public",
     "start": "node dist/app.js"
   },
   "dependencies": {

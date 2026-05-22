@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-const NOSTR_JSON_PATH = path.join(__dirname, "..", "public", ".well-known", "nostr.json");
+const NOSTR_JSON_PATH = path.join(__dirname, "public", ".well-known", "nostr.json");
 
 interface NostrJson {
   names: Record<string, string>;
