@@ -212,13 +212,13 @@
           <input
             type="text"
             id="desiredUsername"
-            placeholder="e.g. alice, bob, tester42"
+            placeholder="e.g. alice, bob1, tester42"
             maxlength="20"
-            minlength="3"
+            minlength="4"
             autocomplete="off"
             spellcheck="false"
           />
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;">3-20 characters. Letters, numbers, hyphens and underscores only.</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">4-20 characters. Letters, numbers, hyphens and underscores only.</div>
         </div>
 
         <button type="button" class="btn btn-success" id="create-identity-btn">
@@ -518,8 +518,8 @@
       createBtn.addEventListener("click", async function () {
         const username = usernameInput.value.trim().toLowerCase();
 
-        if (!username || username.length < 3) {
-          showStatus("Please enter a username (3-20 characters).", "error");
+        if (!username || username.length < 4) {
+          showStatus("Please enter a username (4-20 characters).", "error");
           return;
         }
 
