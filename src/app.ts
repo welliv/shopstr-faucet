@@ -487,6 +487,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
         const newApp = await createApp();
         if (healthyRelays.length > 0) {
           // transfer sats to the new app
+          await transferToApp(newApp.id, 10000);
         }
         await createLightningAddress(newApp.id, desiredUsername);
         wallet = {
