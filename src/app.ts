@@ -13,6 +13,7 @@ import {
   NOSTR_JSON_PATH,
 } from "./nip05.js";
 import { checkRelayHealth, DEFAULT_RELAYS } from "./relayHealth.js";
+import { saveUsernameAppId, getAppIdByUsername } from "./mapping.js";
 
 const APP_NAME_PREFIX = "nwc";
 
@@ -298,46 +299,54 @@ fastify.post<{ Params: { name: string } }>(
       // in case lightning address was passed, only take the username component
       const [appName] = name.split("@");
 
-      console.log(`Looking up app: ${appName}`);
+      console.log(`Looking up app by username: ${appName}`);
 
-      const appsResponse = await fetch(
-        new URL(
-          `/api/apps?filters=${JSON.stringify({ name: appName })}`,
-          getAlbyHubUrl(),
-        ),
-        {
-          headers: getHeaders(),
-        },
-      );
-
-      if (!appsResponse.ok) {
-        throw new Error(`Failed to list apps: ${appsResponse.status}`);
-      }
-
-      const apps = (await appsResponse.json()) as {
-        apps: {
-          id: string;
-          name: string;
-        }[];
-      };
-      if (apps.apps.length !== 1) {
-        throw new Error(
-          "Unexpected number of apps returned in apps request: " +
-            apps.apps.length,
+      // Look up the app ID from our mapping
+      const appId = getAppIdByUsername(appName);
+      if (!appId) {
+        // Fall back to searching by app name (for legacy wallet creation)
+        const appsResponse = await fetch(
+          new URL(
+            `/api/apps?filters=${JSON.stringify({ name: appName })}`,
+            getAlbyHubUrl(),
+          ),
+          {
+            headers: getHeaders(),
+          },
         );
+
+        if (!appsResponse.ok) {
+          throw new Error(`Failed to list apps: ${appsResponse.status}`);
+        }
+
+        const apps = (await appsResponse.json()) as {
+          apps: {
+            id: string;
+            name: string;
+          }[];
+        };
+        if (apps.apps.length !== 1) {
+          throw new Error(
+            "Unexpected number of apps returned in apps request: " +
+              apps.apps.length,
+          );
+        }
+        const targetApp = apps.apps.find((app) => app.name === appName);
+
+        if (!targetApp) {
+          throw new Error(`App not found: ${appName}.`);
+        }
+
+        console.log(
+          `Found app ${appName} (ID: ${targetApp.id}), transferring ${amount} sats...`,
+        );
+        await transferToApp(targetApp.id, amount);
+      } else {
+        console.log(
+          `Found app by mapping: ${appName} (ID: ${appId}), transferring ${amount} sats...`,
+        );
+        await transferToApp(appId, amount);
       }
-      const targetApp = apps.apps.find((app) => app.name === appName);
-
-      if (!targetApp) {
-        throw new Error(`App not found: ${appName}.`);
-      }
-
-      console.log(
-        `Found app ${appName} (ID: ${targetApp.id}), transferring ${amount} sats...`,
-      );
-
-      // 2. Transfer funds to the app
-      await transferToApp(targetApp.id, amount);
 
       return reply.send({
         message: "Payment successful",
@@ -477,9 +486,10 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
         }
         await createLightningAddress(newApp.id, desiredUsername);
         wallet = {
-          lightningAddress: `${desiredUsername}@getalby.com`,
+          lightningAddress: `${desiredUsername}@faucet.shopstrhub.store`,
           connectionSecret: newApp.pairingUri,
         };
+        saveUsernameAppId(desiredUsername, newApp.id);
       } catch (walletErr) {
         console.warn("Wallet creation failed, continuing:", walletErr);
         // still return the Nostr identity even if wallet fails
