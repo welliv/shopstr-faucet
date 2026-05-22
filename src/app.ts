@@ -77,6 +77,7 @@ async function createApp() {
     pairingUri: string;
     id: string;
     name: string;
+    appPubkey: string;
   };
 
   if (!newApp.pairingUri) {
@@ -483,8 +484,9 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
 
       // 5. Create test wallet via Alby Hub
       let wallet;
+      let newApp: { id: string; appPubkey: string; pairingUri: string; name: string } | null = null;
       try {
-        const newApp = await createApp();
+        newApp = await createApp();
         if (healthyRelays.length > 0) {
           // transfer sats to the new app
           await transferToApp(newApp.id, 10000);
@@ -497,6 +499,14 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
         saveUsernameAppId(desiredUsername, newApp.id);
       } catch (walletErr) {
         console.error("Wallet creation failed:", walletErr);
+        // Clean up: delete the partially-created app
+        if (newApp?.appPubkey) {
+          try {
+            await deleteApp(newApp.appPubkey);
+          } catch {
+            // non-critical cleanup, swallow error
+          }
+        }
         const message =
           walletErr instanceof Error ? walletErr.message : String(walletErr);
         return reply.status(400).send({
