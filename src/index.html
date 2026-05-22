@@ -284,6 +284,8 @@
               📥 Download Details
             </button>
           </div>
+
+          <div id="debug-raw-response" style="display:none; margin-top:12px; padding:8px; background:#f0f0f0; border-radius:6px; font-size:11px; font-family:monospace; word-break:break-all; max-height:200px; overflow:auto; border:1px solid #ccc;"></div>
         </div>
       </div>
 
@@ -418,19 +420,22 @@
       function showIdentityResults(data) {
         console.log("showIdentityResults called with data:", data);
         const section = document.getElementById("identity-results");
-        document.getElementById("val-lnaddress").textContent = data.wallet.lightningAddress || "—";
+        document.getElementById("val-lnaddress").textContent = data.wallet?.lightningAddress || "—";
         document.getElementById("val-nip05").textContent = data.nip05 || "—";
         document.getElementById("val-npub").textContent = data.identity?.npub || "—";
         document.getElementById("val-nsec").textContent = data.identity?.nsec || "—";
         const secret = data.wallet?.connectionSecret;
-        console.log("Connection secret value:", secret ? secret.substring(0, 60) + "..." : "(empty)");
         document.getElementById("val-connection").textContent = secret || "—";
+        // Show raw API response for debugging
+        const debugEl = document.getElementById("debug-raw-response");
+        if (debugEl) {
+          debugEl.textContent = JSON.stringify(data, null, 2);
+          debugEl.style.display = "block";
+        }
         section.style.display = "block";
         section.scrollIntoView({ behavior: "smooth", block: "start" });
-        // Store data for download
         window._lastIdentity = data;
       }
-
       function downloadIdentity() {
         const data = window._lastIdentity;
         if (!data) return;
