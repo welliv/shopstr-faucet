@@ -1,10 +1,10 @@
 export const DEFAULT_RELAYS = [
   "wss://relay.damus.io",
   "wss://nos.lol",
-  "wss://relay.nostr.band",
-  "wss://nostr.wine",
+  "wss://relay.nostr.net",
+  "wss://purplepag.es",
   "wss://relay.primal.net",
-  "wss://nostr.fmt.wiz.biz",
+  "wss://nostr.mom",
 ];
 
 export interface RelayHealthResult {
