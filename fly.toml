@@ -3,13 +3,13 @@
 # See https://fly.io/docs/reference/configuration/ for information about how to use this file.
 #
 
-app = 'nwc-faucet'
+app = 'welliv-nwc-faucet'
 primary_region = 'fra'
 
 [build]
 
 [env]
-  BASE_URL="https://faucet.nwc.dev"
+  BASE_URL="https://faucet.shopstrhub.store"
 
 [http_service]
   internal_port = 3000
