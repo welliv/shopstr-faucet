@@ -75,9 +75,9 @@ async function createApp() {
 
   const newApp = (await newAppResponse.json()) as {
     pairingUri: string;
-    id: string;
+    id: number;
     name: string;
-    appPubkey: string;
+    appPubkey?: string;
   };
 
   if (!newApp.pairingUri) {
@@ -87,7 +87,7 @@ async function createApp() {
   return newApp;
 }
 
-async function transferToApp(appId: string, amountSat: number): Promise<void> {
+async function transferToApp(appId: number | string, amountSat: number): Promise<void> {
   const transferResponse = await fetch(
     new URL("/api/transfers", getAlbyHubUrl()),
     {
@@ -188,7 +188,7 @@ async function cleanupUnusedApps(): Promise<void> {
 }
 
 async function createLightningAddress(
-  appId: string,
+  appId: number | string,
   address: string,
 ): Promise<void> {
   console.log("Creating lightning address", address, appId);
@@ -484,7 +484,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
 
       // 5. Create test wallet via Alby Hub
       let wallet;
-      let newApp: { id: string; appPubkey: string; pairingUri: string; name: string } | null = null;
+      let newApp: { id: number; appPubkey?: string; pairingUri: string; name: string } | null = null;
       try {
         newApp = await createApp();
         if (healthyRelays.length > 0) {
@@ -496,13 +496,25 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
           lightningAddress: `${desiredUsername}@faucet.shopstrhub.store`,
           connectionSecret: `${newApp.pairingUri}&lud16=${desiredUsername}@faucet.shopstrhub.store`,
         };
-        saveUsernameAppId(desiredUsername, newApp.id);
+        saveUsernameAppId(desiredUsername, String(newApp.id));
       } catch (walletErr) {
         console.error("Wallet creation failed:", walletErr);
         // Clean up: delete the partially-created app
-        if (newApp?.appPubkey) {
+        if (newApp?.id) {
           try {
-            await deleteApp(newApp.appPubkey);
+            const appId = newApp.id;
+            // Fetch the full app details to get appPubkey
+            const listResp = await fetch(
+              new URL("/api/apps", getAlbyHubUrl()),
+              { headers: getHeaders() }
+            );
+            if (listResp.ok) {
+              const { apps } = await listResp.json() as { apps: Array<{ id: number; appPubkey: string }> };
+              const orphanedApp = apps.find((a: { id: number }) => String(a.id) === String(appId));
+              if (orphanedApp?.appPubkey) {
+                await deleteApp(orphanedApp.appPubkey);
+              }
+            }
           } catch {
             // non-critical cleanup, swallow error
           }
