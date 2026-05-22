@@ -15,22 +15,25 @@
     />
     <style>
       :root {
-        --primary: #f8c455;
-        --primary-dark: #e6a830;
-        --secondary: #2d3748;
-        --bg: #f7fafc;
-        --card: #ffffff;
-        --text: #1a202c;
-        --muted: #718096;
-        --border: #e2e8f0;
+        --primary: #A855F7;
+        --primary-dark: #9333EA;
+        --primary-light: #C084FC;
+        --accent: #FEF08A;
+        --accent-dark: #E8D96A;
+        --secondary: #e8e8f0;
+        --bg: #000000;
+        --card: #0f0f1a;
+        --text: #e8e8f0;
+        --muted: #7c7c9a;
+        --border: #1e1e35;
         --radius: 12px;
-        --success: #276749;
-        --error: #c53030;
-        --warning: #b7791f;
-        --green-bg: #f0fff4;
-        --red-bg: #fff5f5;
-        --yellow-bg: #fffff0;
-        --blue-bg: #ebf8ff;
+        --success: #6EE7B7;
+        --error: #FC8181;
+        --warning: #FDE68A;
+        --green-bg: rgba(110, 231, 183, 0.1);
+        --red-bg: rgba(252, 129, 129, 0.1);
+        --yellow-bg: rgba(253, 230, 138, 0.1);
+        --blue-bg: rgba(168, 85, 247, 0.1);
       }
       * { box-sizing: border-box; }
       body {
@@ -49,36 +52,37 @@
         width: 100%;
       }
       .logo { text-align: center; margin-bottom: 30px; }
-      .logo svg { height: 40px; }
 
       .card {
         background: var(--card);
         border-radius: var(--radius);
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06);
+        box-shadow: 0 4px 20px rgba(168,85,247,.08), 0 2px 4px -1px rgba(0,0,0,.3);
         padding: 40px;
         margin-bottom: 24px;
         border: 1px solid var(--border);
       }
 
-      h1 { font-size: 26px; font-weight: 700; margin: 0 0 4px; text-align: center; color: var(--secondary); }
+      h1 { font-size: 26px; font-weight: 700; margin: 0 0 4px; text-align: center; color: #fff; }
       .subtitle { color: var(--muted); text-align: center; margin: 0 0 4px; font-size: 15px; line-height: 1.5; }
       .subtitle-2 { color: var(--muted); text-align: center; margin: 0 0 28px; font-size: 12px; line-height: 1.5; }
 
       .section-title {
         font-size: 18px; font-weight: 600; margin-bottom: 20px;
-        color: var(--secondary); display: flex; align-items: center; gap: 8px;
+        color: #fff; display: flex; align-items: center; gap: 8px;
       }
 
       .form-group { margin-bottom: 20px; }
-      label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px; color: var(--secondary); }
+      label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px; color: var(--text); }
       input, textarea {
         width: 100%; padding: 12px 16px; font-size: 16px;
+        background: #0a0a14; color: var(--text);
         border: 1px solid var(--border); border-radius: 8px;
         transition: border-color .2s;
       }
+      input::placeholder { color: #4a4a66; }
       input:focus, textarea:focus {
         outline: none; border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(248,196,85,.2);
+        box-shadow: 0 0 0 3px rgba(168,85,247,.2);
       }
 
       .btn {
@@ -89,17 +93,17 @@
       .btn:hover { filter: brightness(1.05); }
       .btn:active { transform: translateY(1px); }
       .btn:disabled { opacity: .7; cursor: not-allowed; }
-      .btn-primary { background: var(--primary); color: #000; }
+      .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; }
       .btn-success { background: #38a169; color: #fff; }
       .btn-success:hover { filter: brightness(1.1); }
 
       .download-btn {
         display: inline-block; padding: 10px 24px; font-size: 14px; font-weight: 600;
-        border: 2px solid var(--secondary); border-radius: 8px; cursor: pointer;
-        background: var(--card); color: var(--secondary);
-        transition: background .2s, color .2s;
+        border: 2px solid var(--border); border-radius: 8px; cursor: pointer;
+        background: transparent; color: var(--muted);
+        transition: border-color .2s, color .2s;
       }
-      .download-btn:hover { background: var(--secondary); color: #fff; }
+      .download-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--blue-bg); }
 
       .divider { height: 1px; background: var(--border); margin: 28px 0; }
 
@@ -110,15 +114,15 @@
       .result-box.visible { display: block; }
       .result-box.success {
         background: var(--green-bg); color: var(--success);
-        border: 1px solid #c6f6d5;
+        border: 1px solid rgba(110, 231, 183, 0.2);
       }
       .result-box.error {
         background: var(--red-bg); color: var(--error);
-        border: 1px solid #fed7d7;
+        border: 1px solid rgba(252, 129, 129, 0.2);
       }
       .result-box.info {
-        background: var(--blue-bg); color: #2c5282;
-        border: 1px solid #bee3f8;
+        background: var(--blue-bg); color: var(--primary-light);
+        border: 1px solid rgba(168, 85, 247, 0.2);
       }
       .result-box.warning {
         background: var(--yellow-bg); color: var(--warning);
@@ -128,24 +132,24 @@
       /* Identity result fields */
       .field-row {
         display: flex; align-items: center; gap: 8px;
-        padding: 10px 14px; background: #f8fafc;
+        padding: 10px 14px; background: #0a0a14;
         border: 1px solid var(--border); border-radius: 8px;
         margin-bottom: 8px; font-family: "Monaco","Consolas",monospace;
         font-size: 13px; word-break: break-all;
       }
       .field-row .field-label {
         font-family: "Inter",sans-serif; font-weight: 600;
-        white-space: nowrap; color: var(--secondary); font-size: 12px;
+        white-space: nowrap; color: var(--muted); font-size: 12px;
         min-width: 90px; flex-shrink: 0;
       }
-      .field-row .field-value { flex: 1; min-width: 0; color: var(--secondary); }
+      .field-row .field-value { flex: 1; min-width: 0; color: var(--text); }
       .field-row .copy-btn {
         flex-shrink: 0; padding: 4px 10px; font-size: 11px; font-weight: 500;
-        background: var(--border); color: var(--secondary);
+        background: var(--border); color: var(--muted);
         border: none; border-radius: 4px; cursor: pointer;
       }
-      .field-row .copy-btn:hover { background: #cbd5e0; }
-      .field-row.security-warning { border-color: var(--error); background: #fff5f5; border-width: 2px; }
+      .field-row .copy-btn:hover { background: var(--primary); color: #fff; }
+      .field-row.security-warning { border-color: var(--error); background: rgba(252, 129, 129, 0.08); border-width: 2px; }
 
       /* Relay health */
       .relay-list { margin: 12px 0; }
@@ -154,15 +158,15 @@
         padding: 8px 12px; border-radius: 6px; font-size: 13px;
         margin-bottom: 4px;
       }
-      .relay-item.healthy { background: #f0fff4; color: var(--success); }
-      .relay-item.unhealthy { background: #fff5f5; color: var(--error); }
-      .relay-item.checking { background: var(--blue-bg); color: #2c5282; }
+      .relay-item.healthy { background: var(--green-bg); color: var(--success); }
+      .relay-item.unhealthy { background: var(--red-bg); color: var(--error); }
+      .relay-item.checking { background: var(--blue-bg); color: var(--primary-light); }
       .relay-item .status-icon { font-size: 16px; }
       .relay-item .latency { margin-left: auto; font-size: 11px; color: var(--muted); }
       .relay-item .relay-url { font-family: monospace; font-size: 12px; }
 
       .nsec-warning {
-        background: #fff5f5; border: 1px solid #fed7d7;
+        background: rgba(252, 129, 129, 0.08); border: 1px solid rgba(252, 129, 129, 0.2);
         border-radius: 8px; padding: 12px; font-size: 12px;
         color: var(--error); margin-bottom: 12px;
         display: flex; align-items: flex-start; gap: 8px;
@@ -179,8 +183,8 @@
         text-align: center; margin-top: 40px;
         font-size: 14px; color: var(--muted);
       }
-      .footer a { color: var(--secondary); text-decoration: none; font-weight: 500; }
-      .footer a:hover { text-decoration: underline; }
+      .footer a { color: var(--primary); text-decoration: none; font-weight: 500; }
+      .footer a:hover { color: var(--primary-light); text-decoration: underline; }
 
       @media (max-width: 600px) {
         .card { padding: 20px; }
@@ -192,11 +196,8 @@
 
   <body>
     <div class="container">
-      <div class="logo">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 36" width="87" height="36">
-          <path d="M19.959 17.968c1.42-.004 2.843.267 4.09.752 0 4.676-3.222 6.46-7.258 6.46-.002.004-2.448 5.03 4.121 10.82-6.526 0-11.379-3.991-11.379-8.988 0-1.438.38-2.798 1.055-4.006 1.671-2.988 5.347-5.038 9.371-5.038zM33.437 14.365c.325 0 .588.256.588.571s-.263.571-.588.571c-1.518 0-2.75 1.186-2.772 2.657 1.427.485 2.453 1.83 2.453 3.413v3.607h-3.629c-2.004 0-3.629-1.615-3.629-3.606s1.625-3.607 3.629-3.607h.007c.124-2.012 1.841-3.606 3.941-3.606zM.238 12.101c-.763-2.454.268-3.222 3.701-2.791 1.662.231 4.75 1.197 7.068 2.238 3.769 1.685 6.237 3.563 5.972 4.546-.157.583-1.987 1.438-3.806 1.79-3.713.705-7.271.183-9.504-1.361-1.498-1.026-2.938-2.914-3.431-4.422zM14.797 1.569c1.206-2.271 2.482-2.089 4.602.627 1.011 1.332 2.508 4.185 3.406 6.55 1.466 3.84 1.875 6.902.988 7.411-.526.302-2.428-.379-3.965-1.408-3.127-2.112-5.272-4.981-5.751-7.642-.329-1.778-.005-4.125.72-5.538z" fill="#ffe065"/>
-          <text x="43" y="26" font-family="Inter,sans-serif" font-weight="700" font-size="16" fill="#2d3748">NWC Faucet</text>
-        </svg>
+      <div class="logo" style="text-align:center;">
+        <img src="/public/shopstr-logo.jpg" alt="Shopstr" style="height:48px; width:auto;" />
       </div>
 
       <!-- === CUSTOM IDENTITY SECTION === -->
