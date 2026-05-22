@@ -487,7 +487,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
         await createLightningAddress(newApp.id, desiredUsername);
         wallet = {
           lightningAddress: `${desiredUsername}@faucet.shopstrhub.store`,
-          connectionSecret: newApp.pairingUri,
+          connectionSecret: `${newApp.pairingUri}&lud16=${desiredUsername}@faucet.shopstrhub.store`,
         };
         saveUsernameAppId(desiredUsername, newApp.id);
       } catch (walletErr) {
