@@ -240,6 +240,9 @@ fastify.register(fastifyCors, {
 });
 
 fastify.get("/", async (request, reply) => {
+  reply.header("Cache-Control", "no-cache, no-store, must-revalidate");
+  reply.header("Pragma", "no-cache");
+  reply.header("Expires", "0");
   return reply.sendFile("index.html");
 });
 

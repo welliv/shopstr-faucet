@@ -413,12 +413,15 @@
       }
 
       function showIdentityResults(data) {
+        console.log("showIdentityResults called with data:", data);
         const section = document.getElementById("identity-results");
         document.getElementById("val-lnaddress").textContent = data.wallet.lightningAddress || "—";
-        document.getElementById("val-nip05").textContent = data.nip05;
-        document.getElementById("val-npub").textContent = data.identity.npub;
-        document.getElementById("val-nsec").textContent = data.identity.nsec;
-        document.getElementById("val-connection").textContent = data.wallet.connectionSecret || "—";
+        document.getElementById("val-nip05").textContent = data.nip05 || "—";
+        document.getElementById("val-npub").textContent = data.identity?.npub || "—";
+        document.getElementById("val-nsec").textContent = data.identity?.nsec || "—";
+        const secret = data.wallet?.connectionSecret;
+        console.log("Connection secret value:", secret ? secret.substring(0, 60) + "..." : "(empty)");
+        document.getElementById("val-connection").textContent = secret || "—";
         section.style.display = "block";
         section.scrollIntoView({ behavior: "smooth", block: "start" });
         // Store data for download
