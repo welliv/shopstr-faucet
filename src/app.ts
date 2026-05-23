@@ -456,6 +456,155 @@ fastify.post("/pay-invoice", async (request, reply) => {
   }
 });
 
+// ── LNURL pay endpoint ──────────────────────────────────────────────────────
+// Serves LNURL pay metadata and generates invoices for faucet-created wallets.
+// This allows LightningAddress (and any LNURL-compatible wallet) to pay to
+// addresses like <username>@faucet.shopstrhub.store.
+
+const LNURLP_MIN_SAT = 1;
+const LNURLP_MAX_SAT = 100_000_000; // 1 BTC in sats
+
+/** Look up the Hub app ID for a given username. Checks both the custom-identity
+ *  mapping (username → appId) and the NWC app list (by name match). */
+async function resolveAppId(username: string): Promise<number | null> {
+  // 1. Check custom-identity mapping
+  const mapped = getAppIdByUsername(username);
+  if (mapped !== undefined) return mapped;
+
+  // 2. Fall back: search Hub apps by name (for NWC wallets created via POST /)
+  try {
+    const resp = await fetch(
+      new URL(
+        `/api/apps?filters=${JSON.stringify({ name: username })}`,
+        getAlbyHubUrl(),
+      ),
+      { headers: getHeaders() },
+    );
+    if (resp.ok) {
+      const data = (await resp.json()) as { apps: Array<{ id: number; name: string }> };
+      const match = data.apps.find((a) => a.name === username);
+      if (match) return match.id;
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+/** GET /.well-known/lnurlp/<username> — LNURL pay metadata */
+fastify.get<{ Params: { username: string } }>(
+  "/.well-known/lnurlp/:username",
+  async (request, reply) => {
+    const { username } = request.params;
+
+    const appId = await resolveAppId(username);
+    if (appId === null) {
+      return reply.status(404).send({
+        status: "ERROR",
+        reason: `No wallet found for ${username}`,
+      });
+    }
+
+    const callbackUrl = `https://faucet.shopstrhub.store/lnurlp/${username}/callback`;
+
+    return reply.send({
+      tag: "payRequest",
+      callback: callbackUrl,
+      minSendable: LNURLP_MIN_SAT * 1000, // msat
+      maxSendable: LNURLP_MAX_SAT * 1000, // msat
+      metadata: JSON.stringify([
+        ["text/plain", `Payment to ${username}@faucet.shopstrhub.store`],
+        ["text/identifier", `${username}@faucet.shopstrhub.store`],
+      ]),
+      commentAllowed: 256,
+    });
+  },
+);
+
+/** GET /lnurlp/<username>/callback?amount=<msats>&comment=<text> — generate invoice */
+fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comment?: string } }>(
+  "/lnurlp/:username/callback",
+  async (request, reply) => {
+    const { username } = request.params;
+    const { amount: amountMsatStr, comment } = request.query;
+
+    if (!amountMsatStr) {
+      return reply.status(400).send({
+        status: "ERROR",
+        reason: "Missing amount parameter",
+      });
+    }
+
+    const amountMsat = parseInt(amountMsatStr, 10);
+    if (isNaN(amountMsat) || amountMsat < LNURLP_MIN_SAT * 1000) {
+      return reply.status(400).send({
+        status: "ERROR",
+        reason: `Amount must be at least ${LNURLP_MIN_SAT} sats`,
+      });
+    }
+
+    const amountSat = Math.floor(amountMsat / 1000);
+    if (amountSat > LNURLP_MAX_SAT) {
+      return reply.status(400).send({
+        status: "ERROR",
+        reason: `Amount exceeds maximum of ${LNURLP_MAX_SAT} sats`,
+      });
+    }
+
+    const appId = await resolveAppId(username);
+    if (appId === null) {
+      return reply.status(404).send({
+        status: "ERROR",
+        reason: `No wallet found for ${username}`,
+      });
+    }
+
+    try {
+      const invoiceResponse = await fetch(
+        new URL("/api/invoices", getAlbyHubUrl()),
+        {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify({
+            amount: amountMsat,
+            ...(comment ? { description: comment } : {}),
+          }),
+        },
+      );
+
+      if (!invoiceResponse.ok) {
+        throw new Error(
+          "Failed to create invoice: " + (await invoiceResponse.text()),
+        );
+      }
+
+      const result = (await invoiceResponse.json()) as {
+        paymentRequest?: string;
+        invoice?: string;
+        paymentHash?: string;
+      };
+
+      const paymentRequest = result.paymentRequest || result.invoice;
+      if (!paymentRequest) {
+        throw new Error("No payment request in invoice response");
+      }
+
+      return reply.send({
+        pr: paymentRequest,
+        routes: [],
+      });
+    } catch (error) {
+      console.error("LNURL callback failed:", error);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      return reply.status(500).send({
+        status: "ERROR",
+        reason: errorMessage,
+      });
+    }
+  },
+);
+
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
 
 fastify.post<{ Body: { desiredUsername?: string } }>(
