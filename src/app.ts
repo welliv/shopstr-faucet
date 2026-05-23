@@ -240,6 +240,10 @@ fastify.register(fastifyCors, {
   origin: "*",
 });
 
+fastify.get("/health", async (request, reply) => {
+  return reply.send({ status: "ok", uptime: process.uptime() });
+});
+
 fastify.get("/", async (request, reply) => {
   reply.header("Cache-Control", "no-cache, no-store, must-revalidate");
   reply.header("Pragma", "no-cache");
@@ -264,9 +268,18 @@ fastify.post("/", async (request, reply) => {
         if (balance !== undefined && balance > 0) {
           await transferToApp(newApp.id, balance);
         }
+      try {
         await createLightningAddress(newApp.id, newApp.name);
-        await sleep(1); // enforce 1 ms gap between creations
-        resolve(`${newApp.pairingUri}&lud16=${newApp.name}@getalby.com`);
+      } catch (laErr) {
+        // Lightning address creation requires a live Alby account OAuth session on the Hub.
+        // If it is not connected, the NWC connection is still valid and usable without it.
+        fastify.log.warn(
+          { err: laErr, appId: newApp.id, appName: newApp.name },
+          "Lightning address creation failed — returning pairing URI without it",
+        );
+      }
+      await sleep(1); // enforce 1 ms gap between creations
+      resolve(`${newApp.pairingUri}&lud16=${newApp.name}@getalby.com`);
       } catch (error) {
         console.error(error);
         reject(error);
