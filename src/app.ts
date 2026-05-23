@@ -279,7 +279,7 @@ fastify.post("/", async (request, reply) => {
         );
       }
       await sleep(1); // enforce 1 ms gap between creations
-      resolve(`${newApp.pairingUri}&lud16=${newApp.name}@getalby.com`);
+      resolve(`${newApp.pairingUri}&lud16=${newApp.name}@faucet.shopstrhub.store`);
       } catch (error) {
         console.error(error);
         reject(error);
