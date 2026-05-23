@@ -504,7 +504,14 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
           // transfer sats to the new app
           await transferToApp(newApp.id, 10000);
         }
-        await createLightningAddress(newApp.id, desiredUsername);
+        try {
+          await createLightningAddress(newApp.id, desiredUsername);
+        } catch (laErr) {
+          fastify.log.warn(
+            { err: laErr, appId: newApp.id, username: desiredUsername },
+            "Lightning address creation failed — continuing without it",
+          );
+        }
         wallet = {
           lightningAddress: `${desiredUsername}@faucet.shopstrhub.store`,
           connectionSecret: `${newApp.pairingUri}&lud16=${desiredUsername}@faucet.shopstrhub.store`,
