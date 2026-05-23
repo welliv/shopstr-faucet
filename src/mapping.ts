@@ -29,13 +29,16 @@ function writeMap(data: UsernameMap): void {
   fs.writeFileSync(MAPPING_PATH, JSON.stringify(data, null, 2) + "\n");
 }
 
-export function saveUsernameAppId(username: string, appId: string): void {
+export function saveUsernameAppId(username: string, appId: number): void {
   const map = readMap();
-  map[username] = appId;
+  map[username] = String(appId); // stored as string for JSON compatibility
   writeMap(map);
 }
 
-export function getAppIdByUsername(username: string): string | undefined {
+export function getAppIdByUsername(username: string): number | undefined {
   const map = readMap();
-  return map[username];
+  const raw = map[username];
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isNaN(n) ? undefined : n;
 }

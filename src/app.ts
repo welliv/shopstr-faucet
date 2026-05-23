@@ -339,7 +339,7 @@ fastify.post<{ Params: { name: string } }>(
 
         const apps = (await appsResponse.json()) as {
           apps: {
-            id: string;
+            id: number;
             name: string;
           }[];
         };
@@ -509,7 +509,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
           lightningAddress: `${desiredUsername}@faucet.shopstrhub.store`,
           connectionSecret: `${newApp.pairingUri}&lud16=${desiredUsername}@faucet.shopstrhub.store`,
         };
-        saveUsernameAppId(desiredUsername, String(newApp.id));
+        saveUsernameAppId(desiredUsername, newApp.id);
       } catch (walletErr) {
         console.error("Wallet creation failed:", walletErr);
         // Clean up: delete the partially-created app
