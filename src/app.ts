@@ -667,16 +667,45 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
     }
 
     try {
-      // Create invoice via NWC on the receiver's isolated wallet.
-      // This ensures that when the sender pays via NWC payInvoice,
-      // the payment credits the receiver's wallet balance.
-      // Fall back to Hub REST API if no pairing URI available.
+      // Create invoice on the receiver's isolated wallet.
+      // First try using a stored pairing URI (fast path).
+      // If not available, create a fresh app for the receiver and use its pairing URI.
       let paymentRequest: string | undefined;
       let paymentHash: string | undefined;
 
-      const pairingUri = getPairingUriByUsername(username);
-      const fs = require('fs');
-      fs.appendFileSync('/tmp/lnurl-debug.log', `[${new Date().toISOString()}] username=${username} pairingUri=${pairingUri ? 'FOUND:'+pairingUri.substring(0,40) : 'NOT FOUND'}\n`);
+      let pairingUri = getPairingUriByUsername(username);
+
+      // If no stored pairing URI, we need to create one.
+      // Check if an app already exists for this username.
+      if (!pairingUri) {
+        const existingAppId = await resolveAppId(username);
+        if (existingAppId) {
+          // App exists but we lost the pairing URI. Create a secondary app
+          // for LNURL receiving with a unique name.
+          const lnurlpName = `${username}-lnurlp`;
+          try {
+            const newApp = await createApp(lnurlpName);
+            pairingUri = newApp.pairingUri;
+            saveUsernamePairingUri(username, pairingUri);
+            saveUsernameAppId(username, newApp.id);
+            fastify.log.info({ username, lnurlpName, appId: newApp.id }, "Created secondary LNURL app for receiver");
+          } catch (createErr) {
+            fastify.log.error({ err: createErr, username }, "Failed to create secondary LNURL app");
+          }
+        } else {
+          // No app exists, create one with the username
+          try {
+            const newApp = await createApp(username);
+            pairingUri = newApp.pairingUri;
+            saveUsernamePairingUri(username, pairingUri);
+            saveUsernameAppId(username, newApp.id);
+            fastify.log.info({ username, appId: newApp.id }, "Created fresh app for LNURL receiver");
+          } catch (createErr) {
+            fastify.log.error({ err: createErr, username }, "Failed to create app for LNURL receiver");
+          }
+        }
+      }
+
       if (pairingUri) {
         try {
           const { NWCClient } = await import("@getalby/sdk");
@@ -692,7 +721,7 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
         }
       }
 
-      // Fallback: Hub REST API (main wallet)
+      // Fallback: Hub REST API (main wallet) — payment won't credit receiver's app
       if (!paymentRequest) {
         const invoiceResponse = await fetch(
           new URL("/api/invoices", getAlbyHubUrl()),
