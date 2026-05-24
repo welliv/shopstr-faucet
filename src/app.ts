@@ -500,6 +500,64 @@ fastify.post("/pay-invoice", async (request, reply) => {
 const LNURLP_MIN_SAT = 1;
 const LNURLP_MAX_SAT = 100_000_000; // 1 BTC in sats
 
+/** Transaction entry returned by GET /api/transactions */
+interface HubTransaction {
+  id: number;
+  type: string;
+  state: string;
+  invoice: string;
+  description: string;
+  descriptionHash: string;
+  preimage: string;
+  paymentHash: string;
+  amount: number;
+  amountSat: number;
+  amountMsat: number;
+  feesPaid: number;
+  feesPaidSat: number;
+  feesPaidMsat: number;
+  updatedAt: string;
+  createdAt: string;
+  settledAt: string | null;
+  appId: number | null;
+  failureReason: string;
+}
+
+/** Look up a transaction by payment hash via the Hub REST API.
+ *  Searches the most recent transactions (up to 500) for a matching paymentHash.
+ *  Returns the transaction if found, or null if not found.
+ *  This works across all Fly.io machines because it queries the shared Hub backend. */
+async function lookupTransactionByHash(paymentHash: string): Promise<HubTransaction | null> {
+  try {
+    // Search up to 500 recent transactions (5 pages of 100)
+    // LNURL-verify is typically called shortly after payment, so the tx will be near the top
+    const maxPages = 5;
+    const pageSize = 100;
+    let offset = 0;
+
+    for (let page = 0; page < maxPages; page++) {
+      const url = new URL("/api/transactions", getAlbyHubUrl());
+      url.searchParams.set("limit", String(pageSize));
+      url.searchParams.set("offset", String(offset));
+
+      const resp = await fetch(url, { headers: getHeaders() });
+      if (!resp.ok) break;
+
+      const data = (await resp.json()) as { totalCount: number; transactions: HubTransaction[] };
+      if (!data.transactions || data.transactions.length === 0) break;
+
+      const match = data.transactions.find((tx) => tx.paymentHash === paymentHash);
+      if (match) return match;
+
+      offset += pageSize;
+      if (offset >= data.totalCount) break;
+    }
+  } catch (err) {
+    console.error("lookupTransactionByHash error:", err);
+  }
+  return null;
+}
+
 /** Look up the Hub app ID for a given username.
  *  First checks the local mapping file (fast), then falls back to querying
  *  the Hub API (source of truth, works across all Fly machines). */
@@ -695,7 +753,20 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
     }
 
     try {
-      // Use the persistent NWC client for this wallet (same session that created the invoice)
+      // Primary: look up the transaction via Hub REST API.
+      // This works across all Fly.io machines because it queries the
+      // shared Hub backend directly — no per-process NWC session needed.
+      const txResult = await lookupTransactionByHash(payment_hash);
+      if (txResult) {
+        const settled = txResult.state === "settled" && !!txResult.settledAt;
+        return reply.send({
+          status: "OK",
+          settled,
+          preimage: settled ? (txResult.preimage || null) : null,
+        });
+      }
+
+      // Fallback: NWC persistent client (same session that created the invoice)
       const nwcClient = persistentNwcClients.get(username);
       if (nwcClient) {
         try {
@@ -711,26 +782,29 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
         }
       }
 
-      // Fallback: use a new NWC client session
+      // Last resort: create a new NWC client from stored connection secret
       const pairingUri = usernameConnectionSecret.get(username);
-      if (!pairingUri) {
-        return reply.send({ status: "OK", settled: false, preimage: null });
+      if (pairingUri) {
+        try {
+          const { NWCClient } = await import("@getalby/sdk");
+          const fallbackClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+          try {
+            const result = await fallbackClient.lookupInvoice({ payment_hash });
+            const settled = !!result.settled_at;
+            return reply.send({
+              status: "OK",
+              settled,
+              preimage: settled ? (result.preimage || null) : null,
+            });
+          } finally {
+            fallbackClient.close();
+          }
+        } catch (nwcErr) {
+          console.error("NWC fallback lookup error:", nwcErr);
+        }
       }
 
-      const { NWCClient } = await import("@getalby/sdk");
-      const fallbackClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
-
-      try {
-        const result = await fallbackClient.lookupInvoice({ payment_hash });
-        const settled = !!result.settled_at;
-        return reply.send({
-          status: "OK",
-          settled,
-          preimage: settled ? (result.preimage || null) : null,
-        });
-      } finally {
-        fallbackClient.close();
-      }
+      return reply.send({ status: "OK", settled: false, preimage: null });
     } catch (error) {
       console.error("LNURL verify failed:", error);
       return reply.send({
