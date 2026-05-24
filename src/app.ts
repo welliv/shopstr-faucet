@@ -542,10 +542,10 @@ fastify.get<{ Params: { username: string } }>(
       callback: callbackUrl,
       minSendable: LNURLP_MIN_SAT * 1000, // msat
       maxSendable: LNURLP_MAX_SAT * 1000, // msat
-      metadata: JSON.stringify([
+      metadata: [
         ["text/plain", `Payment to ${username}@faucet.shopstrhub.store`],
         ["text/identifier", `${username}@faucet.shopstrhub.store`],
-      ]),
+      ],
       commentAllowed: 256,
     });
   },
