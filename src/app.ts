@@ -266,8 +266,8 @@ fastify.post("/", async (request, reply) => {
 
   // Validate custom username if provided
   if (desiredUsername !== undefined) {
-    if (desiredUsername.length < 4 || desiredUsername.length > 20) {
-      return reply.status(400).send({ error: "Username must be 4-20 characters" });
+    if (desiredUsername.length < 3 || desiredUsername.length > 20) {
+      return reply.status(400).send({ error: "Username must be 3-20 characters" });
     }
     if (!USERNAME_REGEX.test(desiredUsername)) {
       return reply.status(400).send({
@@ -646,10 +646,10 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
       if (!desiredUsername) {
         return reply.status(400).send({ error: "Username is required" });
       }
-      if (desiredUsername.length < 4 || desiredUsername.length > 20) {
+      if (desiredUsername.length < 3 || desiredUsername.length > 20) {
         return reply
           .status(400)
-          .send({ error: "Username must be 4-20 characters" });
+          .send({ error: "Username must be 3-20 characters" });
       }
       if (!USERNAME_REGEX.test(desiredUsername)) {
         return reply.status(400).send({
