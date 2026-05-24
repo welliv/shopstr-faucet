@@ -13,6 +13,18 @@ declare module "@getalby/sdk" {
       invoice: string;
       payment_hash: string;
     }>;
+    makeHoldInvoice(opts: {
+      amount: number;
+      description?: string;
+      payment_hash: string;
+    }): Promise<{
+      invoice: string;
+      payment_hash: string;
+    }>;
+    settleHoldInvoice(opts: { preimage: string }): Promise<unknown>;
+    settle_hold_invoice(opts: { preimage: string }): Promise<unknown>;
+    cancelHoldInvoice(opts: { payment_hash: string }): Promise<unknown>;
+    cancel_hold_invoice(opts: { payment_hash: string }): Promise<unknown>;
     lookupInvoice(opts: {
       payment_hash?: string;
       invoice?: string;
@@ -22,12 +34,24 @@ declare module "@getalby/sdk" {
       amount?: number;
       invoice?: string;
       state?: string;
+      description?: string;
     }>;
     payInvoice(opts: { invoice: string }): Promise<{
       preimage: string;
       fees_paid?: number;
     }>;
     getBalance(): Promise<{ balance: number }>;
+    subscribeNotifications(
+      callback: (notification: {
+        notification_type: string;
+        notification: {
+          amount: number;
+          description?: string;
+          preimage?: string;
+        };
+      }) => void,
+      notificationTypes: string[]
+    ): Promise<() => void>;
     close(): void;
   }
 }
