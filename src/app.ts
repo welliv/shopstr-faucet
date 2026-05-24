@@ -21,6 +21,10 @@ const APP_NAME_PREFIX = "nwc";
 // Used for LNURL-verify: looking up invoice status via NWC without client wallet access
 const usernameConnectionSecret = new Map<string, string>();
 
+// Persistent NWC clients per wallet (username → NWCClient)
+// Used for LNURL-verify: reusing the same session that created the invoice
+const persistentNwcClients = new Map<string, import("@getalby/sdk").NWCClient>();
+
 function removeTrailingSlash(url: string): string {
   return url.replace(/\/$/, "");
 }
@@ -603,18 +607,18 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
       let paymentHash: string | undefined;
 
       if (pairingUri) {
-        const { NWCClient } = await import("@getalby/sdk");
-        const nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
-        try {
-          const invResult = await nwcClient.makeInvoice({
-            amount: amountMsat,
-            description: comment || `Payment to ${username}@faucet.shopstrhub.store`,
-          });
-          paymentRequest = invResult.invoice;
-          paymentHash = invResult.payment_hash;
-        } finally {
-          nwcClient.close();
+        let nwcClient = persistentNwcClients.get(username);
+        if (!nwcClient) {
+          const { NWCClient } = await import("@getalby/sdk");
+          nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+          persistentNwcClients.set(username, nwcClient);
         }
+        const invResult = await nwcClient.makeInvoice({
+          amount: amountMsat,
+          description: comment || `Payment to ${username}@faucet.shopstrhub.store`,
+        });
+        paymentRequest = invResult.invoice;
+        paymentHash = invResult.payment_hash;
       }
 
       // Fallback: use Hub REST API if no connection secret available
@@ -691,17 +695,33 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
     }
 
     try {
-      // Look up the invoice using NWC with the stored connection secret
+      // Use the persistent NWC client for this wallet (same session that created the invoice)
+      const nwcClient = persistentNwcClients.get(username);
+      if (nwcClient) {
+        try {
+          const result = await nwcClient.lookupInvoice({ payment_hash });
+          const settled = !!result.settled_at;
+          return reply.send({
+            status: "OK",
+            settled,
+            preimage: settled ? (result.preimage || null) : null,
+          });
+        } catch (nwcErr) {
+          console.error("NWC lookup error:", nwcErr);
+        }
+      }
+
+      // Fallback: use a new NWC client session
       const pairingUri = usernameConnectionSecret.get(username);
       if (!pairingUri) {
         return reply.send({ status: "OK", settled: false, preimage: null });
       }
 
       const { NWCClient } = await import("@getalby/sdk");
-      const nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+      const fallbackClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
 
       try {
-        const result = await nwcClient.lookupInvoice({ payment_hash });
+        const result = await fallbackClient.lookupInvoice({ payment_hash });
         const settled = !!result.settled_at;
         return reply.send({
           status: "OK",
@@ -709,7 +729,7 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
           preimage: settled ? (result.preimage || null) : null,
         });
       } finally {
-        nwcClient.close();
+        fallbackClient.close();
       }
     } catch (error) {
       console.error("LNURL verify failed:", error);
