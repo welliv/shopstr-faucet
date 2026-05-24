@@ -253,13 +253,33 @@ fastify.get("/", async (request, reply) => {
 });
 
 fastify.post("/", async (request, reply) => {
-  const query = request.query as { balance?: string } | undefined;
-  const body = request.body as { balance?: string } | undefined;
+  const query = request.query as { balance?: string; username?: string } | undefined;
+  const body = request.body as { balance?: string; username?: string } | undefined;
   const balance = body?.balance
     ? parseInt(body.balance, 10)
     : query?.balance
       ? parseInt(query.balance, 10)
       : undefined;
+  const desiredUsername = body?.username?.toLowerCase().trim()
+    || query?.username?.toLowerCase().trim()
+    || undefined;
+
+  // Validate custom username if provided
+  if (desiredUsername !== undefined) {
+    if (desiredUsername.length < 4 || desiredUsername.length > 20) {
+      return reply.status(400).send({ error: "Username must be 4-20 characters" });
+    }
+    if (!USERNAME_REGEX.test(desiredUsername)) {
+      return reply.status(400).send({
+        error: "Username can only contain lowercase letters, numbers, hyphens, underscores. Must start and end with a letter or number.",
+      });
+    }
+    if (!isUsernameAvailable(desiredUsername)) {
+      return reply.status(409).send({
+        error: `Username '${desiredUsername}' is already taken.`,
+      });
+    }
+  }
 
   const resultPromise = new Promise<string>((resolve, reject) => {
     appCreationQueue = appCreationQueue.then(async () => {
@@ -268,24 +288,23 @@ fastify.post("/", async (request, reply) => {
         if (balance !== undefined && balance > 0) {
           await transferToApp(newApp.id, balance);
         }
-      try {
-        await createLightningAddress(newApp.id, newApp.name);
-      } catch (laErr) {
-        // Lightning address creation requires a live Alby account OAuth session on the Hub.
-        // If it is not connected, the NWC connection is still valid and usable without it.
-        fastify.log.warn(
-          { err: laErr, appId: newApp.id, appName: newApp.name },
-          "Lightning address creation failed — returning pairing URI without it",
-        );
-      }
-      // Save app name → appId so LNURL pay and topup can find this wallet
-      saveUsernameAppId(newApp.name, newApp.id);
-      await sleep(1); // enforce 1 ms gap between creations
-      resolve(`${newApp.pairingUri}&lud16=${newApp.name}@faucet.shopstrhub.store`);
+        // Use custom username if provided, otherwise fall back to auto-generated app name
+        const username = desiredUsername || newApp.name;
+        try {
+          await createLightningAddress(newApp.id, username);
+        } catch (laErr) {
+          fastify.log.warn(
+            { err: laErr, appId: newApp.id, username },
+            "Lightning address creation failed — returning pairing URI without it",
+          );
+        }
+        // Save username → appId so LNURL pay and topup can find this wallet
+        saveUsernameAppId(username, newApp.id);
+        await sleep(1); // enforce 1 ms gap between creations
+        resolve(`${newApp.pairingUri}&lud16=${username}@faucet.shopstrhub.store`);
       } catch (error) {
         console.error(error);
         reject(error);
-        // do NOT rethrow — keeps appCreationQueue in a resolved state
       }
     });
   });
