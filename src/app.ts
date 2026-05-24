@@ -596,31 +596,56 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
     }
 
     try {
-      const invoiceResponse = await fetch(
-        new URL("/api/invoices", getAlbyHubUrl()),
-        {
-          method: "POST",
-          headers: getHeaders(),
-          body: JSON.stringify({
-            amount: amountMsat,
-            ...(comment ? { description: comment } : {}),
-          }),
-        },
-      );
+      // Create invoice via NWC so it belongs to this specific app wallet
+      // This also enables lookup_invoice to work for LNURL-verify
+      const pairingUri = usernameConnectionSecret.get(username);
+      let paymentRequest: string | undefined;
+      let paymentHash: string | undefined;
 
-      if (!invoiceResponse.ok) {
-        throw new Error(
-          "Failed to create invoice: " + (await invoiceResponse.text()),
-        );
+      if (pairingUri) {
+        const { NWCClient } = await import("@getalby/sdk");
+        const nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+        try {
+          const invResult = await nwcClient.makeInvoice({
+            amount: amountMsat,
+            description: comment || `Payment to ${username}@faucet.shopstrhub.store`,
+          });
+          paymentRequest = invResult.invoice;
+          paymentHash = invResult.payment_hash;
+        } finally {
+          nwcClient.close();
+        }
       }
 
-      const result = (await invoiceResponse.json()) as {
-        paymentRequest?: string;
-        invoice?: string;
-        paymentHash?: string;
-      };
+      // Fallback: use Hub REST API if no connection secret available
+      if (!paymentRequest) {
+        const invoiceResponse = await fetch(
+          new URL("/api/invoices", getAlbyHubUrl()),
+          {
+            method: "POST",
+            headers: getHeaders(),
+            body: JSON.stringify({
+              amount: amountMsat,
+              ...(comment ? { description: comment } : {}),
+            }),
+          },
+        );
 
-      const paymentRequest = result.paymentRequest || result.invoice;
+        if (!invoiceResponse.ok) {
+          throw new Error(
+            "Failed to create invoice: " + (await invoiceResponse.text()),
+          );
+        }
+
+        const result = (await invoiceResponse.json()) as {
+          paymentRequest?: string;
+          invoice?: string;
+          paymentHash?: string;
+        };
+        paymentRequest = result.paymentRequest || result.invoice;
+        paymentHash = result.paymentHash;
+      }
+
       if (!paymentRequest) {
         throw new Error("No payment request in invoice response");
       }
@@ -628,7 +653,9 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
       return reply.send({
         pr: paymentRequest,
         routes: [],
-        verify: `https://faucet.shopstrhub.store/lnurlp/${username}/verify?payment_hash=${result.paymentHash}`,
+        verify: paymentHash
+          ? `https://faucet.shopstrhub.store/lnurlp/${username}/verify?payment_hash=${paymentHash}`
+          : undefined,
       });
     } catch (error) {
       console.error("LNURL callback failed:", error);
