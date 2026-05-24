@@ -13,7 +13,7 @@ import {
   NOSTR_JSON_PATH,
 } from "./nip05.js";
 import { checkRelayHealth, DEFAULT_RELAYS } from "./relayHealth.js";
-import { saveUsernameAppId, getAppIdByUsername } from "./mapping.js";
+import { saveUsernameAppId, getAppIdByUsername, saveUsernamePairingUri, getPairingUriByUsername } from "./mapping.js";
 
 const APP_NAME_PREFIX = "nwc";
 
@@ -314,8 +314,9 @@ fastify.post("/", async (request, reply) => {
         }
         // Save username → appId so LNURL pay and topup can find this wallet
         saveUsernameAppId(username, newApp.id);
-        // Store connection secret for LNURL-verify support
+        // Store connection secret in memory (fast path) and mapping file (cross-machine)
         usernameConnectionSecret.set(username, newApp.pairingUri);
+        saveUsernamePairingUri(username, newApp.pairingUri);
         await sleep(1); // enforce 1 ms gap between creations
         resolve(`${newApp.pairingUri}&lud16=${username}@faucet.shopstrhub.store`);
       } catch (error) {
@@ -566,21 +567,29 @@ async function resolveAppId(username: string): Promise<number | null> {
   const mapped = getAppIdByUsername(username);
   if (mapped !== undefined) return mapped;
 
-  // 2. Fall back: query Hub API for all apps matching this name
-  //    This is the source of truth and works across all Fly machines
-  //    since the Hub is a single shared backend.
+  // 2. Fall back: query Hub API for apps matching this name.
+  //    Paginate through all results to handle large app lists.
   try {
-    const resp = await fetch(
-      new URL(
-        `/api/apps?filters=${JSON.stringify({ name: username })}`,
-        getAlbyHubUrl(),
-      ),
-      { headers: getHeaders() },
-    );
-    if (resp.ok) {
-      const data = (await resp.json()) as { apps: Array<{ id: number; name: string }> };
+    const pageSize = 100;
+    let offset = 0;
+    while (true) {
+      const resp = await fetch(
+        new URL(
+          `/api/apps?filters=${JSON.stringify({ name: username })}&limit=${pageSize}&offset=${offset}`,
+          getAlbyHubUrl(),
+        ),
+        { headers: getHeaders() },
+      );
+      if (!resp.ok) break;
+      const data = (await resp.json()) as {
+        apps: Array<{ id: number; name: string }>;
+        totalCount: number;
+      };
+      if (!data.apps || data.apps.length === 0) break;
       const match = data.apps.find((a) => a.name === username);
       if (match) return match.id;
+      offset += pageSize;
+      if (offset >= data.totalCount) break;
     }
   } catch {
     // ignore
@@ -660,7 +669,14 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
     try {
       // Create invoice via NWC so it belongs to this specific app wallet
       // This also enables lookup_invoice to work for LNURL-verify
-      const pairingUri = usernameConnectionSecret.get(username);
+      // Try in-memory first (fast path), then mapping file (cross-machine)
+      let pairingUri = usernameConnectionSecret.get(username);
+      if (!pairingUri) {
+        pairingUri = getPairingUriByUsername(username) || undefined;
+        if (pairingUri) {
+          usernameConnectionSecret.set(username, pairingUri);
+        }
+      }
       let paymentRequest: string | undefined;
       let paymentHash: string | undefined;
 
@@ -783,7 +799,11 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
       }
 
       // Last resort: create a new NWC client from stored connection secret
-      const pairingUri = usernameConnectionSecret.get(username);
+      // Try in-memory first, then mapping file (cross-machine)
+      let pairingUri = usernameConnectionSecret.get(username);
+      if (!pairingUri) {
+        pairingUri = getPairingUriByUsername(username) || undefined;
+      }
       if (pairingUri) {
         try {
           const { NWCClient } = await import("@getalby/sdk");
@@ -859,7 +879,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
       let wallet;
       let newApp: { id: number; appPubkey?: string; pairingUri: string; name: string } | null = null;
       try {
-        newApp = await createApp();
+        newApp = await createApp(desiredUsername);
         if (healthyRelays.length > 0) {
           // transfer sats to the new app
           await transferToApp(newApp.id, 10000);
@@ -877,6 +897,7 @@ fastify.post<{ Body: { desiredUsername?: string } }>(
           connectionSecret: `${newApp.pairingUri}&lud16=${desiredUsername}@faucet.shopstrhub.store`,
         };
         saveUsernameAppId(desiredUsername, newApp.id);
+        saveUsernamePairingUri(desiredUsername, newApp.pairingUri);
       } catch (walletErr) {
         console.error("Wallet creation failed:", walletErr);
         // Clean up: delete the partially-created app

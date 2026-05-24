@@ -8,8 +8,13 @@ const MAPPING_PATH = path.join(
   "username-appid.json"
 );
 
+interface UsernameEntry {
+  appId: string;
+  pairingUri?: string;
+}
+
 interface UsernameMap {
-  [username: string]: string; // username -> appId
+  [username: string]: string | UsernameEntry; // string = backward-compatible appId only
 }
 
 function readMap(): UsernameMap {
@@ -31,7 +36,24 @@ function writeMap(data: UsernameMap): void {
 
 export function saveUsernameAppId(username: string, appId: number): void {
   const map = readMap();
-  map[username] = String(appId); // stored as string for JSON compatibility
+  const existing = map[username];
+  // Preserve existing pairingUri if present
+  if (existing && typeof existing === "object") {
+    map[username] = { appId: String(appId), pairingUri: existing.pairingUri };
+  } else {
+    map[username] = String(appId);
+  }
+  writeMap(map);
+}
+
+export function saveUsernamePairingUri(username: string, pairingUri: string): void {
+  const map = readMap();
+  const existing = map[username];
+  if (existing && typeof existing === "object") {
+    map[username] = { ...existing, pairingUri };
+  } else {
+    map[username] = { appId: existing ? String(existing) : "", pairingUri };
+  }
   writeMap(map);
 }
 
@@ -39,6 +61,15 @@ export function getAppIdByUsername(username: string): number | undefined {
   const map = readMap();
   const raw = map[username];
   if (raw === undefined) return undefined;
-  const n = Number(raw);
+  const id = typeof raw === "object" ? raw.appId : raw;
+  const n = Number(id);
   return Number.isNaN(n) ? undefined : n;
+}
+
+export function getPairingUriByUsername(username: string): string | undefined {
+  const map = readMap();
+  const raw = map[username];
+  if (raw === undefined) return undefined;
+  if (typeof raw === "object") return raw.pairingUri;
+  return undefined;
 }
