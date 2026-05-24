@@ -667,62 +667,34 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
     }
 
     try {
-      // Create invoice via NWC so it belongs to this specific app wallet
-      // This also enables lookup_invoice to work for LNURL-verify
-      // Try in-memory first (fast path), then mapping file (cross-machine)
-      let pairingUri = usernameConnectionSecret.get(username);
-      if (!pairingUri) {
-        pairingUri = getPairingUriByUsername(username) || undefined;
-        if (pairingUri) {
-          usernameConnectionSecret.set(username, pairingUri);
-        }
-      }
-      let paymentRequest: string | undefined;
-      let paymentHash: string | undefined;
+      // Create invoice via Hub REST API (main wallet).
+      // This ensures payments land in the main wallet and are trackable.
+      // The resolveAppId routing above handles username→wallet resolution.
+      const invoiceResponse = await fetch(
+        new URL("/api/invoices", getAlbyHubUrl()),
+        {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify({
+            amount: amountMsat,
+            ...(comment ? { description: comment } : {}),
+          }),
+        },
+      );
 
-      if (pairingUri) {
-        let nwcClient = persistentNwcClients.get(username);
-        if (!nwcClient) {
-          const { NWCClient } = await import("@getalby/sdk");
-          nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
-          persistentNwcClients.set(username, nwcClient);
-        }
-        const invResult = await nwcClient.makeInvoice({
-          amount: amountMsat,
-          description: comment || `Payment to ${username}@faucet.shopstrhub.store`,
-        });
-        paymentRequest = invResult.invoice;
-        paymentHash = invResult.payment_hash;
-      }
-
-      // Fallback: use Hub REST API if no connection secret available
-      if (!paymentRequest) {
-        const invoiceResponse = await fetch(
-          new URL("/api/invoices", getAlbyHubUrl()),
-          {
-            method: "POST",
-            headers: getHeaders(),
-            body: JSON.stringify({
-              amount: amountMsat,
-              ...(comment ? { description: comment } : {}),
-            }),
-          },
+      if (!invoiceResponse.ok) {
+        throw new Error(
+          "Failed to create invoice: " + (await invoiceResponse.text()),
         );
-
-        if (!invoiceResponse.ok) {
-          throw new Error(
-            "Failed to create invoice: " + (await invoiceResponse.text()),
-          );
-        }
-
-        const result = (await invoiceResponse.json()) as {
-          paymentRequest?: string;
-          invoice?: string;
-          paymentHash?: string;
-        };
-        paymentRequest = result.paymentRequest || result.invoice;
-        paymentHash = result.paymentHash;
       }
+
+      const result = (await invoiceResponse.json()) as {
+        paymentRequest?: string;
+        invoice?: string;
+        paymentHash?: string;
+      };
+      const paymentRequest = result.paymentRequest || result.invoice;
+      const paymentHash = result.paymentHash;
 
       if (!paymentRequest) {
         throw new Error("No payment request in invoice response");
