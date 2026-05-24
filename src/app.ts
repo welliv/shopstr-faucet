@@ -43,11 +43,11 @@ function getAlbyHubUrl() {
   return removeTrailingSlash(albyHubUrl);
 }
 
-async function createApp() {
+async function createApp(nameOverride?: string) {
   const newAppResponse = await fetch(new URL("/api/apps", getAlbyHubUrl()), {
     method: "POST",
     body: JSON.stringify({
-      name: APP_NAME_PREFIX + Date.now(),
+      name: nameOverride || APP_NAME_PREFIX + Date.now(),
       pubkey: "",
       budgetRenewal: "monthly",
       maxAmount: 0,
@@ -290,7 +290,7 @@ fastify.post("/", async (request, reply) => {
   const resultPromise = new Promise<string>((resolve, reject) => {
     appCreationQueue = appCreationQueue.then(async () => {
       try {
-        const newApp = await createApp();
+        const newApp = await createApp(desiredUsername);
         if (balance !== undefined && balance > 0) {
           await transferToApp(newApp.id, balance);
         }
@@ -490,14 +490,17 @@ fastify.post("/pay-invoice", async (request, reply) => {
 const LNURLP_MIN_SAT = 1;
 const LNURLP_MAX_SAT = 100_000_000; // 1 BTC in sats
 
-/** Look up the Hub app ID for a given username. Checks both the custom-identity
- *  mapping (username → appId) and the NWC app list (by name match). */
+/** Look up the Hub app ID for a given username.
+ *  First checks the local mapping file (fast), then falls back to querying
+ *  the Hub API (source of truth, works across all Fly machines). */
 async function resolveAppId(username: string): Promise<number | null> {
-  // 1. Check custom-identity mapping
+  // 1. Check local mapping file first (fast path)
   const mapped = getAppIdByUsername(username);
   if (mapped !== undefined) return mapped;
 
-  // 2. Fall back: search Hub apps by name (for NWC wallets created via POST /)
+  // 2. Fall back: query Hub API for all apps matching this name
+  //    This is the source of truth and works across all Fly machines
+  //    since the Hub is a single shared backend.
   try {
     const resp = await fetch(
       new URL(
