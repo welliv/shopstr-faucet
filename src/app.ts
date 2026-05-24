@@ -675,7 +675,8 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
       let paymentHash: string | undefined;
 
       const pairingUri = getPairingUriByUsername(username);
-      console.log(`[LNURL callback] username=${username}, pairingUri=${pairingUri ? 'FOUND' : 'NOT FOUND'}`);
+      const fs = require('fs');
+      fs.appendFileSync('/tmp/lnurl-debug.log', `[${new Date().toISOString()}] username=${username} pairingUri=${pairingUri ? 'FOUND:'+pairingUri.substring(0,40) : 'NOT FOUND'}\n`);
       if (pairingUri) {
         try {
           const { NWCClient } = await import("@getalby/sdk");
