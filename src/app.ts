@@ -279,6 +279,12 @@ fastify.post("/", async (request, reply) => {
         error: `Username '${desiredUsername}' is already taken.`,
       });
     }
+    // Also check the username→appId mapping (wallets created via POST /)
+    if (getAppIdByUsername(desiredUsername) !== undefined) {
+      return reply.status(409).send({
+        error: `Username '${desiredUsername}' is already taken.`,
+      });
+    }
   }
 
   const resultPromise = new Promise<string>((resolve, reject) => {
