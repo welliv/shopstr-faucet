@@ -622,6 +622,7 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
       return reply.send({
         pr: paymentRequest,
         routes: [],
+        verify: `https://faucet.shopstrhub.store/lnurlp/${username}/verify?payment_hash=${result.paymentHash}`,
       });
     } catch (error) {
       console.error("LNURL callback failed:", error);
@@ -629,6 +630,67 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
       return reply.status(500).send({
         status: "ERROR",
         reason: errorMessage,
+      });
+    }
+  },
+);
+
+/** GET /lnurlp/<username>/verify?payment_hash=<hash> — LNURL-verify endpoint */
+fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string } }>(
+  "/lnurlp/:username/verify",
+  async (request, reply) => {
+    const { username } = request.params;
+    const { payment_hash } = request.query;
+
+    if (!payment_hash) {
+      return reply.status(400).send({
+        status: "ERROR",
+        reason: "Missing payment_hash parameter",
+      });
+    }
+
+    const appId = await resolveAppId(username);
+    if (appId === null) {
+      return reply.status(404).send({
+        status: "ERROR",
+        reason: `No wallet found for ${username}`,
+      });
+    }
+
+    try {
+      // Use the Hub's NWC-style invoice lookup via the internal API
+      // We create a temporary NWC client for this wallet to look up the invoice
+      const lookupResp = await fetch(
+        new URL(`/api/invoices/${payment_hash}`, getAlbyHubUrl()),
+        { headers: getHeaders() },
+      );
+
+      if (lookupResp.ok) {
+        const inv = (await lookupResp.json()) as {
+          settled_at?: string;
+          preimage?: string;
+          state?: string;
+        };
+        const settled = inv.state === "settled" || !!inv.settled_at;
+        return reply.send({
+          status: "OK",
+          settled,
+          preimage: settled ? (inv.preimage || null) : null,
+        });
+      }
+
+      // Fallback: not found means not settled
+      return reply.send({
+        status: "OK",
+        settled: false,
+        preimage: null,
+      });
+    } catch (error) {
+      console.error("LNURL verify failed:", error);
+      return reply.send({
+        status: "OK",
+        settled: false,
+        preimage: null,
       });
     }
   },
