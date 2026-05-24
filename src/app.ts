@@ -667,34 +667,58 @@ fastify.get<{ Params: { username: string }; Querystring: { amount?: string; comm
     }
 
     try {
-      // Create invoice via Hub REST API (main wallet).
-      // This ensures payments land in the main wallet and are trackable.
-      // The resolveAppId routing above handles username→wallet resolution.
-      const invoiceResponse = await fetch(
-        new URL("/api/invoices", getAlbyHubUrl()),
-        {
-          method: "POST",
-          headers: getHeaders(),
-          body: JSON.stringify({
-            amount: amountMsat,
-            ...(comment ? { description: comment } : {}),
-          }),
-        },
-      );
+      // Create invoice via NWC on the receiver's isolated wallet.
+      // This ensures that when the sender pays via NWC payInvoice,
+      // the payment credits the receiver's wallet balance.
+      // Fall back to Hub REST API if no pairing URI available.
+      let paymentRequest: string | undefined;
+      let paymentHash: string | undefined;
 
-      if (!invoiceResponse.ok) {
-        throw new Error(
-          "Failed to create invoice: " + (await invoiceResponse.text()),
-        );
+      const pairingUri = getPairingUriByUsername(username);
+      console.log(`[LNURL callback] username=${username}, pairingUri=${pairingUri ? 'FOUND' : 'NOT FOUND'}`);
+      if (pairingUri) {
+        try {
+          const { NWCClient } = await import("@getalby/sdk");
+          const nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+          const invResult = await nwcClient.makeInvoice({
+            amount: amountMsat,
+            description: comment || `Payment to ${username}@faucet.shopstrhub.store`,
+          });
+          paymentRequest = invResult.invoice;
+          paymentHash = invResult.payment_hash;
+        } catch (nwcErr) {
+          console.error("NWC makeInvoice failed:", nwcErr);
+        }
       }
 
-      const result = (await invoiceResponse.json()) as {
-        paymentRequest?: string;
-        invoice?: string;
-        paymentHash?: string;
-      };
-      const paymentRequest = result.paymentRequest || result.invoice;
-      const paymentHash = result.paymentHash;
+      // Fallback: Hub REST API (main wallet)
+      if (!paymentRequest) {
+        const invoiceResponse = await fetch(
+          new URL("/api/invoices", getAlbyHubUrl()),
+          {
+            method: "POST",
+            headers: getHeaders(),
+            body: JSON.stringify({
+              amount: amountMsat,
+              ...(comment ? { description: comment } : {}),
+            }),
+          },
+        );
+
+        if (!invoiceResponse.ok) {
+          throw new Error(
+            "Failed to create invoice: " + (await invoiceResponse.text()),
+          );
+        }
+
+        const result = (await invoiceResponse.json()) as {
+          paymentRequest?: string;
+          invoice?: string;
+          paymentHash?: string;
+        };
+        paymentRequest = result.paymentRequest || result.invoice;
+        paymentHash = result.paymentHash;
+      }
 
       if (!paymentRequest) {
         throw new Error("No payment request in invoice response");
