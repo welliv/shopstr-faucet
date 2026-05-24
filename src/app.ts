@@ -278,6 +278,8 @@ fastify.post("/", async (request, reply) => {
           "Lightning address creation failed — returning pairing URI without it",
         );
       }
+      // Save app name → appId so LNURL pay and topup can find this wallet
+      saveUsernameAppId(newApp.name, newApp.id);
       await sleep(1); // enforce 1 ms gap between creations
       resolve(`${newApp.pairingUri}&lud16=${newApp.name}@faucet.shopstrhub.store`);
       } catch (error) {
@@ -345,8 +347,7 @@ fastify.post<{ Params: { name: string } }>(
         };
         if (apps.apps.length !== 1) {
           throw new Error(
-            "Unexpected number of apps returned in apps request: " +
-              apps.apps.length,
+            `Wallet not found: no matching app for '${appName}'. The wallet may not have been created by this faucet instance.`,
           );
         }
         const targetApp = apps.apps.find((app) => app.name === appName);
