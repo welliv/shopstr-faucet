@@ -17,6 +17,10 @@ import { saveUsernameAppId, getAppIdByUsername } from "./mapping.js";
 
 const APP_NAME_PREFIX = "nwc";
 
+// Store connection secrets for wallets (username → pairingUri with connection secret)
+// Used for LNURL-verify: looking up invoice status via NWC without client wallet access
+const usernameConnectionSecret = new Map<string, string>();
+
 function removeTrailingSlash(url: string): string {
   return url.replace(/\/$/, "");
 }
@@ -306,6 +310,8 @@ fastify.post("/", async (request, reply) => {
         }
         // Save username → appId so LNURL pay and topup can find this wallet
         saveUsernameAppId(username, newApp.id);
+        // Store connection secret for LNURL-verify support
+        usernameConnectionSecret.set(username, newApp.pairingUri);
         await sleep(1); // enforce 1 ms gap between creations
         resolve(`${newApp.pairingUri}&lud16=${username}@faucet.shopstrhub.store`);
       } catch (error) {
@@ -658,33 +664,26 @@ fastify.get<{ Params: { username: string }; Querystring: { payment_hash?: string
     }
 
     try {
-      // Use the Hub's NWC-style invoice lookup via the internal API
-      // We create a temporary NWC client for this wallet to look up the invoice
-      const lookupResp = await fetch(
-        new URL(`/api/invoices/${payment_hash}`, getAlbyHubUrl()),
-        { headers: getHeaders() },
-      );
+      // Look up the invoice using NWC with the stored connection secret
+      const pairingUri = usernameConnectionSecret.get(username);
+      if (!pairingUri) {
+        return reply.send({ status: "OK", settled: false, preimage: null });
+      }
 
-      if (lookupResp.ok) {
-        const inv = (await lookupResp.json()) as {
-          settled_at?: string;
-          preimage?: string;
-          state?: string;
-        };
-        const settled = inv.state === "settled" || !!inv.settled_at;
+      const { NWCClient } = await import("@getalby/sdk");
+      const nwcClient = new NWCClient({ nostrWalletConnectUrl: pairingUri });
+
+      try {
+        const result = await nwcClient.lookupInvoice({ payment_hash });
+        const settled = !!result.settled_at;
         return reply.send({
           status: "OK",
           settled,
-          preimage: settled ? (inv.preimage || null) : null,
+          preimage: settled ? (result.preimage || null) : null,
         });
+      } finally {
+        nwcClient.close();
       }
-
-      // Fallback: not found means not settled
-      return reply.send({
-        status: "OK",
-        settled: false,
-        preimage: null,
-      });
     } catch (error) {
       console.error("LNURL verify failed:", error);
       return reply.send({
