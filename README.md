@@ -13,15 +13,17 @@ Create a full test Nostr identity with one click:
 - **NIP-05** automatically configured at the same address
 - **NWC connection secret** for programmatic access
 - **Auto-funded** with 10,000 sats on creation
+- Full LNURL-pay and LNURL-verify support
 
 ## Features
 
-- Custom username (4–20 chars, a-z, 0-9, -\_)
+- Custom username (3–20 chars, a-z, 0-9, - _)
 - Username availability check
-- Relay health indicators (6 default relays)
-- Copy buttons for all fields
+- Relay health indicators (multiple default relays)
+- Copy buttons for all fields (npub, nsec, connection secret, lightning address)
 - Download identity as .txt file
 - Dark theme with Shopstr branding
+- Tight integration with local Alby Hub
 
 ## Development
 
@@ -32,15 +34,17 @@ yarn install
 # Build & run locally
 yarn build
 yarn start
-
-# Deploy to Fly.io
-flyctl deploy
 ```
 
-## Tech
+The service runs on a Linux VPS behind Nginx (reverse proxy + SSL via Let's Encrypt). No Fly.io is used.
+
+## Tech Stack
 
 - **Backend:** Node.js / Fastify
-- **Lightning:** Alby Hub API
+- **Lightning & NWC:** Alby Hub API + NWC protocol
 - **Nostr:** nostr-tools
-- **Hosting:** Fly.io
+- **Hosting:** Linux VPS (GCP) with Nginx + systemd
 - **Domain:** shopstrhub.store
+- **SSL:** Let's Encrypt
+
+This is the maintained `shopstr` branch with all customizations for the Shopstr project.
